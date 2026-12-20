@@ -8,6 +8,7 @@ frontend/.env
 # Dependencies & Build Outputs
 node_modules/
 dist/
+desktop/release/
 coverage/
 *.tsbuildinfo
 

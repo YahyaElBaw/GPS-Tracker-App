@@ -1,0 +1,33 @@
+{
+  "name": "autotrack-desktop",
+  "version": "1.0.0",
+  "description": "AutoTrack Live GPS Fleet Tracking Desktop App",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win --dir"
+  },
+  "build": {
+    "appId": "com.autotrack.desktop",
+    "productName": "AutoTrack",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      {
+        "from": "../frontend/dist",
+        "to": "renderer"
+      }
+    ],
+    "win": {
+      "target": "dir"
+    }
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}

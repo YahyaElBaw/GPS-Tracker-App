@@ -1,6 +1,6 @@
 <template>
   <div
-    class="min-h-screen w-full flex items-center justify-center p-4"
+    class="h-full w-full flex items-center justify-center p-4 overflow-y-auto"
     style="background-color: var(--bg-app); color: var(--text-primary);"
   >
     <div

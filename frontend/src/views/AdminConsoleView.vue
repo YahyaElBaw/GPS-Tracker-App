@@ -1,6 +1,6 @@
 <template>
   <div
-    class="h-screen w-screen flex flex-col overflow-hidden"
+    class="h-full w-full flex flex-col overflow-hidden"
     style="background-color: var(--bg-app); color: var(--text-primary);"
   >
     <HeaderBar />
