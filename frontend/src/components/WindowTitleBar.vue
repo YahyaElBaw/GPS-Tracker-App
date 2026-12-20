@@ -1,7 +1,7 @@
 <template>
   <div
     v-if="isElectron"
-    class="h-[34px] shrink-0 px-3 flex items-center justify-between border-b select-none z-50"
+    class="h-[28px] sm:h-[30px] shrink-0 px-3 flex items-center justify-between border-b select-none z-50"
     style="background-color: var(--bg-app); border-color: var(--border-subtle); -webkit-app-region: drag;"
   >
     <!-- Left: App Title & Brand Dot -->

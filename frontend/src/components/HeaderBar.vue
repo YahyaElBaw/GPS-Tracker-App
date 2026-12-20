@@ -1,26 +1,26 @@
 <template>
   <header
-    class="h-[60px] shrink-0 px-4 sm:px-5 flex items-center justify-between gap-3 z-30 border-b transition-colors"
+    class="h-11 sm:h-12 lg:h-[52px] shrink-0 px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 z-30 border-b transition-colors"
     style="background-color: var(--bg-panel); border-color: var(--border-subtle);"
   >
     <!-- Left: Brand + Live Indicator -->
-    <div class="flex items-center gap-3 min-w-0">
-      <div class="flex items-center gap-2.5 shrink-0">
-        <div class="w-9 h-9 rounded-[12px] brand-gradient flex items-center justify-center shadow-md shadow-indigo-500/25">
-          <Navigation class="w-4.5 h-4.5 text-white" />
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="flex items-center gap-2 shrink-0">
+        <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] brand-gradient flex items-center justify-center shadow-sm shadow-indigo-500/20">
+          <Navigation class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
         </div>
-        <span class="font-display font-bold text-base sm:text-lg tracking-tight" style="color: var(--text-primary);">
+        <span class="font-display font-bold text-sm sm:text-base tracking-tight" style="color: var(--text-primary);">
           AutoTrack
         </span>
       </div>
 
       <!-- Live status & last update -->
       <div
-        class="hidden sm:flex items-center gap-2 pl-3 border-l text-xs truncate"
+        class="hidden sm:flex items-center gap-1.5 pl-2.5 border-l text-[11px] truncate"
         style="border-color: var(--border-subtle); color: var(--text-secondary);"
       >
         <span
-          class="w-2 h-2 rounded-full shrink-0"
+          class="w-1.5 h-1.5 rounded-full shrink-0"
           :class="liveDotClass"
         />
         <span class="tabular-nums truncate">{{ liveText }}</span>
@@ -28,13 +28,13 @@
     </div>
 
     <!-- Right: Update (Admin), Synchroniser, Fullscreen, Theme Toggle, User Menu -->
-    <div class="flex items-center gap-2 shrink-0">
+    <div class="flex items-center gap-1.5 shrink-0">
       <button
         v-if="authStore.userRole === 'admin'"
         type="button"
         @click="handleAppUpdate"
         :disabled="updatingApp"
-        class="relative h-9 px-3 rounded-[12px] text-xs font-semibold flex items-center gap-1.5 border transition hover:opacity-90 disabled:opacity-50"
+        class="relative h-7 sm:h-8 px-2 sm:px-2.5 rounded-[10px] text-[11px] font-semibold flex items-center gap-1.5 border transition hover:opacity-90 disabled:opacity-50"
         style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
         :title="updateAvailable ? `Nouvelle version v${latestVersion} disponible — cliquer pour mettre à jour` : `Version v${currentVersion} — vérifier / mettre à jour`"
       >
@@ -42,7 +42,7 @@
         <span class="hidden lg:inline">{{ updatingApp ? 'Mise à jour…' : 'Mise à jour' }}</span>
         <span
           v-if="updateAvailable"
-          class="w-2 h-2 rounded-full bg-[#10B981] shrink-0"
+          class="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0"
         />
       </button>
 
@@ -50,36 +50,36 @@
         type="button"
         @click="handleSyncCars"
         :disabled="syncing"
-        class="h-9 px-3 rounded-[12px] text-xs font-semibold flex items-center gap-1.5 border transition hover:opacity-90 disabled:opacity-50"
+        class="h-7 sm:h-8 px-2 sm:px-2.5 rounded-[10px] text-[11px] font-semibold flex items-center gap-1.5 border transition hover:opacity-90 disabled:opacity-50"
         style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
         title="Actualiser la liste des véhicules"
       >
         <RefreshCw :class="['w-3.5 h-3.5', syncing ? 'animate-spin' : '']" />
-        <span class="hidden sm:inline">{{ syncing ? 'Synchronisation…' : 'Synchroniser' }}</span>
+        <span class="hidden sm:inline">{{ syncing ? 'Sync…' : 'Synchroniser' }}</span>
       </button>
 
       <button
         type="button"
         @click="toggleFullscreen"
-        class="w-9 h-9 rounded-[12px] flex items-center justify-center border transition hover:opacity-90"
+        class="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] flex items-center justify-center border transition hover:opacity-90"
         style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-secondary);"
         :title="isFullscreen ? 'Quitter le plein écran' : 'Plein écran'"
         aria-label="Basculer en plein écran"
       >
-        <Minimize v-if="isFullscreen" class="w-4 h-4" />
-        <Maximize v-else class="w-4 h-4" />
+        <Minimize v-if="isFullscreen" class="w-3.5 h-3.5" />
+        <Maximize v-else class="w-3.5 h-3.5" />
       </button>
 
       <button
         type="button"
         @click="toggleTheme"
-        class="w-9 h-9 rounded-[12px] flex items-center justify-center border transition hover:opacity-90"
+        class="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] flex items-center justify-center border transition hover:opacity-90"
         style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-secondary);"
         :title="isDark ? 'Passer en mode clair' : 'Passer en mode sombre'"
         aria-label="Changer de thème"
       >
-        <Sun v-if="isDark" class="w-4 h-4 text-amber-400" />
-        <Moon v-else class="w-4 h-4" />
+        <Sun v-if="isDark" class="w-3.5 h-3.5 text-amber-400" />
+        <Moon v-else class="w-3.5 h-3.5" />
       </button>
 
       <!-- User Menu -->
@@ -87,21 +87,21 @@
         <button
           type="button"
           @click="menuOpen = !menuOpen"
-          class="h-9 pl-2.5 pr-2 rounded-[12px] flex items-center gap-2 border transition hover:opacity-90"
+          class="h-7 sm:h-8 pl-1.5 pr-1.5 rounded-[10px] flex items-center gap-1.5 border transition hover:opacity-90"
           style="background-color: var(--bg-raised); border-color: var(--border-subtle);"
         >
-          <div class="w-6 h-6 rounded-full brand-gradient flex items-center justify-center text-[11px] font-bold text-white shrink-0">
+          <div class="w-5 h-5 sm:w-6 sm:h-6 rounded-full brand-gradient flex items-center justify-center text-[10px] font-bold text-white shrink-0">
             {{ userInitials }}
           </div>
-          <div class="hidden md:flex flex-col items-start leading-tight text-left">
-            <span class="text-xs font-semibold truncate max-w-[130px]" style="color: var(--text-primary);">
+          <div class="hidden md:flex flex-col items-start leading-none text-left">
+            <span class="text-[11px] font-semibold truncate max-w-[120px]" style="color: var(--text-primary);">
               {{ displayName }}
             </span>
-            <span class="text-[10px]" style="color: var(--text-secondary);">
+            <span class="text-[9px] mt-0.5" style="color: var(--text-secondary);">
               {{ frenchRole }}
             </span>
           </div>
-          <ChevronDown class="w-3.5 h-3.5 shrink-0" style="color: var(--text-secondary);" />
+          <ChevronDown class="w-3 h-3 shrink-0" style="color: var(--text-secondary);" />
         </button>
 
         <div
