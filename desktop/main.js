@@ -48,6 +48,7 @@ async function createWindow() {
     height: 860,
     minWidth: 1024,
     minHeight: 680,
+    icon: path.join(__dirname, 'build/icon.png'),
     frame: false,
     titleBarStyle: 'hidden',
     backgroundColor: '#111528',

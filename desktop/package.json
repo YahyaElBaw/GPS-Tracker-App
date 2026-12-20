@@ -6,7 +6,7 @@
   "private": true,
   "scripts": {
     "start": "electron .",
-    "build:win": "electron-builder --win --dir"
+    "build:win": "electron-builder --win"
   },
   "build": {
     "appId": "com.autotrack.desktop",
@@ -17,13 +17,22 @@
     "files": [
       "main.js",
       "preload.js",
+      "build/**/*",
       {
         "from": "../frontend/dist",
         "to": "renderer"
       }
     ],
     "win": {
-      "target": "dir"
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AutoTrack"
     }
   },
   "devDependencies": {
