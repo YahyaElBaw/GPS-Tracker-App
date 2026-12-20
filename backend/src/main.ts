@@ -13,14 +13,25 @@ async function bootstrap() {
   });
   app.enableShutdownHooks();
 
-  // Enable CORS from configured origins
+  // Enable CORS from configured origins + local desktop/dev loopback ports
   const rawCors = process.env.CORS_ORIGIN;
-  const corsOrigins = rawCors
-    ? rawCors.split(',').map((o) => o.trim())
-    : true;
+  const allowedList = rawCors
+    ? rawCors.split(',').map((o) => o.trim()).filter(Boolean)
+    : [];
 
   app.enableCors({
-    origin: corsOrigins,
+    origin: (origin, callback) => {
+      if (
+        !origin ||
+        allowedList.length === 0 ||
+        allowedList.includes(origin) ||
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
+      ) {
+        callback(null, true);
+      } else {
+        callback(new Error(`CORS blocked for origin: ${origin}`), false);
+      }
+    },
     credentials: true,
   });
 

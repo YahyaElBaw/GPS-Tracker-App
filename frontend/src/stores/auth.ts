@@ -31,7 +31,11 @@ export const useAuthStore = defineStore('auth', () => {
 
       return true;
     } catch (err: any) {
-      error.value = err.response?.data?.message || 'Invalid email or password';
+      if (!err.response) {
+        error.value = 'Impossible de joindre le serveur API (port 4000)';
+      } else {
+        error.value = err.response?.data?.message || 'Email ou mot de passe incorrect';
+      }
       return false;
     } finally {
       loading.value = false;
