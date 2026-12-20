@@ -315,6 +315,7 @@ export class AdminController {
   }
 
   @Get('updates')
+  @Roles(Role.ADMIN, Role.AGENT, Role.CUSTOMER)
   async checkUpdates() {
     const repo = process.env.GITHUB_REPO || 'YahyaElBaw/GPS-Tracker-App';
     const currentVersion = this.getCurrentVersion();
@@ -329,11 +330,15 @@ export class AdminController {
       if (res.ok) {
         const data = (await res.json()) as any;
         const latestVersion = String(data.tag_name || currentVersion).replace(/^v/, '');
+        const exeAsset = Array.isArray(data.assets)
+          ? data.assets.find((a: any) => String(a.name || '').toLowerCase().endsWith('.exe'))
+          : null;
         return {
           currentVersion,
           latestVersion,
           updateAvailable: this.compareSemver(latestVersion, currentVersion) > 0,
           releaseUrl: data.html_url || `${repoUrl}/releases`,
+          downloadUrl: exeAsset?.browser_download_url || data.html_url || `${repoUrl}/releases`,
           releaseNotes: data.body || '',
           publishedAt: data.published_at || null,
           repoUrl,
@@ -348,6 +353,7 @@ export class AdminController {
       latestVersion: currentVersion,
       updateAvailable: false,
       releaseUrl: `${repoUrl}/releases`,
+      downloadUrl: `${repoUrl}/releases`,
       releaseNotes: '',
       publishedAt: null,
       repoUrl,
@@ -355,6 +361,7 @@ export class AdminController {
   }
 
   @Post('update-now')
+  @Roles(Role.ADMIN, Role.AGENT, Role.CUSTOMER)
   async updateNow() {
     const deployHook = process.env.RENDER_DEPLOY_HOOK_URL;
     if (deployHook) {

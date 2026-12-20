@@ -27,24 +27,41 @@
       </div>
     </div>
 
-    <!-- Right: Update (Admin), Synchroniser, Fullscreen, Theme Toggle, User Menu -->
-    <div class="flex items-center gap-1.5 shrink-0">
+    <!-- Right: Update, Synchroniser, Fullscreen, Theme Toggle, User Menu -->
+    <div class="flex items-center gap-1.5 shrink-0 relative">
       <button
-        v-if="authStore.userRole === 'admin'"
         type="button"
         @click="handleAppUpdate"
         :disabled="updatingApp"
         class="relative h-7 sm:h-8 px-2 sm:px-2.5 rounded-[10px] text-[11px] font-semibold flex items-center gap-1.5 border transition hover:opacity-90 disabled:opacity-50"
         style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
-        :title="updateAvailable ? `Nouvelle version v${latestVersion} disponible — cliquer pour mettre à jour` : `Version v${currentVersion} — vérifier / mettre à jour`"
+        :title="updateAvailable ? `Nouvelle version v${latestVersion} disponible — cliquer pour mettre à jour` : `Version v${currentVersion} — vérifier les mises à jour`"
       >
         <Download :class="['w-3.5 h-3.5 text-indigo-400', updatingApp ? 'animate-bounce' : '']" />
-        <span class="hidden lg:inline">{{ updatingApp ? 'Mise à jour…' : 'Mise à jour' }}</span>
+        <span class="hidden lg:inline">{{ updatingApp ? 'Vérification…' : 'Mise à jour' }}</span>
         <span
           v-if="updateAvailable"
           class="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0"
         />
       </button>
+
+      <!-- Update Feedback Toast -->
+      <div
+        v-if="updateToast"
+        class="fixed top-14 right-4 z-50 px-3.5 py-2 rounded-[12px] border text-xs font-semibold shadow-panel flex items-center gap-2"
+        style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
+      >
+        <span>{{ updateToast }}</span>
+        <a
+          v-if="downloadUrl && updateAvailable"
+          :href="downloadUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-2 py-0.5 rounded-[8px] brand-gradient text-white text-[11px]"
+        >
+          Télécharger
+        </a>
+      </div>
 
       <button
         type="button"
@@ -150,8 +167,10 @@ const isFullscreen = ref(false);
 const syncing = ref(false);
 const updatingApp = ref(false);
 const updateAvailable = ref(false);
-const currentVersion = ref('1.0.0');
-const latestVersion = ref('1.0.0');
+const currentVersion = ref('1.0.2');
+const latestVersion = ref('1.0.2');
+const downloadUrl = ref('');
+const updateToast = ref('');
 const menuOpen = ref(false);
 const menuRef = ref<HTMLElement | null>(null);
 const nowTick = ref(Date.now());
@@ -204,16 +223,15 @@ onMounted(() => {
   document.addEventListener('click', handleClickOutside);
   document.addEventListener('fullscreenchange', handleFullscreenChange);
 
-  if (authStore.userRole === 'admin') {
-    apiClient
-      .get('/admin/updates')
-      .then((res) => {
-        updateAvailable.value = Boolean(res.data?.updateAvailable);
-        currentVersion.value = res.data?.currentVersion || '1.0.0';
-        latestVersion.value = res.data?.latestVersion || currentVersion.value;
-      })
-      .catch(() => {});
-  }
+  apiClient
+    .get('/admin/updates')
+    .then((res) => {
+      updateAvailable.value = Boolean(res.data?.updateAvailable);
+      currentVersion.value = res.data?.currentVersion || '1.0.2';
+      latestVersion.value = res.data?.latestVersion || currentVersion.value;
+      downloadUrl.value = res.data?.downloadUrl || res.data?.releaseUrl || '';
+    })
+    .catch(() => {});
 });
 
 onUnmounted(() => {
@@ -229,20 +247,35 @@ function toggleTheme() {
   applyTheme(next);
 }
 
+function showUpdateToast(msg: string) {
+  updateToast.value = msg;
+  setTimeout(() => {
+    if (updateToast.value === msg) updateToast.value = '';
+  }, 4500);
+}
+
 async function handleAppUpdate() {
   updatingApp.value = true;
   try {
     const check = await apiClient.get('/admin/updates');
     updateAvailable.value = Boolean(check.data?.updateAvailable);
-    currentVersion.value = check.data?.currentVersion || '1.0.0';
+    currentVersion.value = check.data?.currentVersion || '1.0.2';
     latestVersion.value = check.data?.latestVersion || currentVersion.value;
+    downloadUrl.value = check.data?.downloadUrl || check.data?.releaseUrl || '';
 
     if (updateAvailable.value) {
-      await apiClient.post('/admin/update-now');
-      updateAvailable.value = false;
+      try {
+        const res = await apiClient.post('/admin/update-now');
+        showUpdateToast(res.data?.message || `Mise à jour v${latestVersion.value} lancée`);
+        updateAvailable.value = false;
+      } catch {
+        showUpdateToast(`Nouvelle version v${latestVersion.value} disponible`);
+      }
+    } else {
+      showUpdateToast(`Application à jour (v${currentVersion.value})`);
     }
-  } catch {
-    // ignore if offline or update hook not configured
+  } catch (err: any) {
+    showUpdateToast(err.response?.data?.message || 'Impossible de vérifier les mises à jour');
   } finally {
     updatingApp.value = false;
   }
