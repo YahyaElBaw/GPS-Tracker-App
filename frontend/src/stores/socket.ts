@@ -29,8 +29,10 @@ export const useSocketStore = defineStore('socket', () => {
       auth: {
         token: authStore.token,
       },
-      reconnectionAttempts: 20,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 2000,
+      reconnectionDelayMax: 10000,
       transports: ['websocket', 'polling'],
     });
 

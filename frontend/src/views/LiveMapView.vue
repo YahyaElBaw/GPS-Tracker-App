@@ -45,12 +45,20 @@ import CarSidePanel from '../components/CarSidePanel.vue';
 const carsStore = useCarsStore();
 const socketStore = useSocketStore();
 
+let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+
 onMounted(async () => {
   await carsStore.fetchCars();
   socketStore.connect();
+  fallbackTimer = setInterval(() => {
+    if (socketStore.status !== 'connected') {
+      void carsStore.fetchCars();
+    }
+  }, 15000);
 });
 
 onUnmounted(() => {
+  if (fallbackTimer) clearInterval(fallbackTimer);
   socketStore.disconnect();
 });
 </script>
