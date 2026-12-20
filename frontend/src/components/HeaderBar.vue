@@ -169,8 +169,8 @@ const isFullscreen = ref(false);
 const syncing = ref(false);
 const updatingApp = ref(false);
 const updateAvailable = ref(false);
-const currentVersion = ref('1.0.4');
-const latestVersion = ref('1.0.4');
+const currentVersion = ref('1.0.5');
+const latestVersion = ref('1.0.5');
 const downloadUrl = ref('');
 const updateToast = ref('');
 const menuOpen = ref(false);
@@ -250,7 +250,7 @@ async function pollForAppUpdate() {
   try {
     const res = await apiClient.get('/admin/updates');
     updateAvailable.value = Boolean(res.data?.updateAvailable);
-    currentVersion.value = res.data?.currentVersion || '1.0.4';
+    currentVersion.value = res.data?.currentVersion || '1.0.5';
     latestVersion.value = res.data?.latestVersion || currentVersion.value;
     downloadUrl.value = res.data?.downloadUrl || res.data?.releaseUrl || '';
   } catch {
