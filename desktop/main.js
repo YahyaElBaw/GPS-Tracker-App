@@ -3,6 +3,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
 const https = require('node:https');
+const { spawn } = require('node:child_process');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -66,6 +67,13 @@ async function createWindow() {
   });
   mainWindow.on('unmaximize', () => {
     mainWindow?.webContents.send('window:maximized-changed', false);
+  });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) {
+      void shell.openExternal(url);
+    }
+    return { action: 'deny' };
   });
 
   const targetUrl = process.env.DESKTOP_URL;
@@ -197,13 +205,28 @@ ipcMain.handle('app:download-and-install-update', async (_event, downloadUrl) =>
   await downloadFileWithProgress(downloadUrl, destPath, (pct) => {
     mainWindow?.webContents.send('app:update-progress', pct);
   });
-  const openErr = await shell.openPath(destPath);
-  if (openErr) {
-    throw new Error(openErr);
-  }
+
+  const exePath = app.getPath('exe');
+  const batPath = path.join(app.getPath('temp'), 'AutoTrack-Apply-Update.bat');
+  const batContent = [
+    '@echo off',
+    'timeout /t 2 /nobreak > nul',
+    `"${destPath}" /S`,
+    `start "" "${exePath}"`,
+    `del "%~f0"`,
+  ].join('\r\n');
+  fs.writeFileSync(batPath, batContent, 'utf8');
+
+  const child = spawn('cmd.exe', ['/c', batPath], {
+    detached: true,
+    windowsHide: true,
+    stdio: 'ignore',
+  });
+  child.unref();
+
   setTimeout(() => {
     app.quit();
-  }, 500);
+  }, 400);
   return { started: true };
 });
 

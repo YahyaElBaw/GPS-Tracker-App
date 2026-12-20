@@ -57,7 +57,7 @@
 
       <!-- Update Feedback Toast -->
       <div
-        v-if="updateToast"
+        v-if="updateToast && !updatingApp"
         class="fixed top-14 right-4 z-50 px-3.5 py-2 rounded-[12px] border text-xs font-semibold shadow-panel flex items-center gap-2"
         style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
       >
@@ -71,6 +71,42 @@
         >
           Télécharger
         </a>
+      </div>
+
+      <!-- Centered Auto-Update Installation Loader Modal -->
+      <div
+        v-if="updatingApp"
+        class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+      >
+        <div
+          class="w-full max-w-sm rounded-[16px] border p-5 shadow-panel flex flex-col gap-3.5"
+          style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
+        >
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-[12px] brand-gradient flex items-center justify-center shrink-0">
+              <Download class="w-5 h-5 text-white animate-bounce" />
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-bold">Mise à jour AutoTrack v{{ latestVersion }}</p>
+              <p class="text-xs" style="color: var(--text-secondary);">
+                {{
+                  downloadProgress >= 100
+                    ? 'Installation automatique et redémarrage…'
+                    : downloadProgress > 0
+                      ? `Téléchargement en cours (${downloadProgress}%)…`
+                      : 'Préparation du téléchargement…'
+                }}
+              </p>
+            </div>
+          </div>
+
+          <div class="w-full h-2.5 rounded-full overflow-hidden" style="background-color: var(--bg-raised);">
+            <div
+              class="h-full brand-gradient transition-all duration-200"
+              :style="{ width: `${Math.max(downloadProgress, 6)}%` }"
+            />
+          </div>
+        </div>
       </div>
 
       <button
