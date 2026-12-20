@@ -10,4 +10,13 @@ contextBridge.exposeInMainWorld('electronWindow', {
     ipcRenderer.on('window:maximized-changed', listener);
     return () => ipcRenderer.removeListener('window:maximized-changed', listener);
   },
+  getVersion: () => ipcRenderer.invoke('app:get-version'),
+  checkForUpdate: () => ipcRenderer.invoke('app:check-update'),
+  downloadAndInstallUpdate: (downloadUrl) =>
+    ipcRenderer.invoke('app:download-and-install-update', downloadUrl),
+  onUpdateProgress: (callback) => {
+    const listener = (_event, pct) => callback(pct);
+    ipcRenderer.on('app:update-progress', listener);
+    return () => ipcRenderer.removeListener('app:update-progress', listener);
+  },
 });

@@ -43,7 +43,15 @@
         :title="`Nouvelle version v${latestVersion} disponible — cliquer pour mettre à jour`"
       >
         <Download :class="['w-3.5 h-3.5', updatingApp ? 'animate-bounce' : '']" />
-        <span>{{ updatingApp ? 'Mise à jour…' : `Update App · v${latestVersion}` }}</span>
+        <span>
+          {{
+            updatingApp
+              ? downloadProgress > 0
+                ? `Téléchargement… ${downloadProgress}%`
+                : 'Mise à jour…'
+              : `Update App · v${latestVersion}`
+          }}
+        </span>
         <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse shrink-0" />
       </button>
 
@@ -168,9 +176,10 @@ const isDark = ref(true);
 const isFullscreen = ref(false);
 const syncing = ref(false);
 const updatingApp = ref(false);
+const downloadProgress = ref(0);
 const updateAvailable = ref(false);
-const currentVersion = ref('1.0.5');
-const latestVersion = ref('1.0.5');
+const currentVersion = ref('1.0.6');
+const latestVersion = ref('1.0.6');
 const downloadUrl = ref('');
 const updateToast = ref('');
 const menuOpen = ref(false);
@@ -178,6 +187,7 @@ const menuRef = ref<HTMLElement | null>(null);
 const nowTick = ref(Date.now());
 let tickTimer: ReturnType<typeof setInterval> | null = null;
 let updateCheckTimer: ReturnType<typeof setInterval> | null = null;
+let stopProgressListener: (() => void) | null = null;
 let mediaQuery: MediaQueryList | null = null;
 
 function applyTheme(dark: boolean) {
@@ -226,6 +236,18 @@ onMounted(() => {
   document.addEventListener('click', handleClickOutside);
   document.addEventListener('fullscreenchange', handleFullscreenChange);
 
+  const ew = (window as any).electronWindow;
+  if (ew?.getVersion) {
+    void ew.getVersion().then((v: string) => {
+      if (v) currentVersion.value = v;
+    });
+  }
+  if (ew?.onUpdateProgress) {
+    stopProgressListener = ew.onUpdateProgress((pct: number) => {
+      downloadProgress.value = pct;
+    });
+  }
+
   void pollForAppUpdate();
   updateCheckTimer = setInterval(() => {
     void pollForAppUpdate();
@@ -235,6 +257,7 @@ onMounted(() => {
 onUnmounted(() => {
   if (tickTimer) clearInterval(tickTimer);
   if (updateCheckTimer) clearInterval(updateCheckTimer);
+  if (stopProgressListener) stopProgressListener();
   if (mediaQuery) mediaQuery.removeEventListener('change', handleSystemThemeChange);
   document.removeEventListener('click', handleClickOutside);
   document.removeEventListener('fullscreenchange', handleFullscreenChange);
@@ -248,9 +271,19 @@ function toggleTheme() {
 
 async function pollForAppUpdate() {
   try {
+    const ew = (window as any).electronWindow;
+    if (ew?.checkForUpdate) {
+      const data = await ew.checkForUpdate();
+      updateAvailable.value = Boolean(data?.updateAvailable);
+      currentVersion.value = data?.currentVersion || currentVersion.value;
+      latestVersion.value = data?.latestVersion || currentVersion.value;
+      downloadUrl.value = data?.downloadUrl || data?.releaseUrl || '';
+      return;
+    }
+
     const res = await apiClient.get('/admin/updates');
     updateAvailable.value = Boolean(res.data?.updateAvailable);
-    currentVersion.value = res.data?.currentVersion || '1.0.5';
+    currentVersion.value = res.data?.currentVersion || '1.0.6';
     latestVersion.value = res.data?.latestVersion || currentVersion.value;
     downloadUrl.value = res.data?.downloadUrl || res.data?.releaseUrl || '';
   } catch {
@@ -267,10 +300,30 @@ function showUpdateToast(msg: string) {
 
 async function handleAppUpdate() {
   updatingApp.value = true;
+  downloadProgress.value = 0;
   try {
+    const ew = (window as any).electronWindow;
+    if (ew?.checkForUpdate) {
+      const check = await ew.checkForUpdate();
+      updateAvailable.value = Boolean(check?.updateAvailable);
+      currentVersion.value = check?.currentVersion || currentVersion.value;
+      latestVersion.value = check?.latestVersion || currentVersion.value;
+      downloadUrl.value = check?.downloadUrl || check?.releaseUrl || '';
+
+      if (updateAvailable.value && downloadUrl.value && ew.downloadAndInstallUpdate) {
+        showUpdateToast(`Téléchargement de AutoTrack v${latestVersion.value}…`);
+        await ew.downloadAndInstallUpdate(downloadUrl.value);
+      } else if (updateAvailable.value) {
+        showUpdateToast(`Nouvelle version v${latestVersion.value} disponible`);
+      } else {
+        showUpdateToast(`Application à jour (v${currentVersion.value})`);
+      }
+      return;
+    }
+
     const check = await apiClient.get('/admin/updates');
     updateAvailable.value = Boolean(check.data?.updateAvailable);
-    currentVersion.value = check.data?.currentVersion || '1.0.2';
+    currentVersion.value = check.data?.currentVersion || '1.0.6';
     latestVersion.value = check.data?.latestVersion || currentVersion.value;
     downloadUrl.value = check.data?.downloadUrl || check.data?.releaseUrl || '';
 
@@ -286,9 +339,10 @@ async function handleAppUpdate() {
       showUpdateToast(`Application à jour (v${currentVersion.value})`);
     }
   } catch (err: any) {
-    showUpdateToast(err.response?.data?.message || 'Impossible de vérifier les mises à jour');
+    showUpdateToast(err?.message || err.response?.data?.message || 'Impossible de vérifier les mises à jour');
   } finally {
     updatingApp.value = false;
+    downloadProgress.value = 0;
   }
 }
 

@@ -1,7 +1,8 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const http = require('node:http');
+const https = require('node:https');
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -86,6 +87,125 @@ ipcMain.on('window:maximize-toggle', () => {
 });
 ipcMain.on('window:close', () => mainWindow?.close());
 ipcMain.handle('window:is-maximized', () => mainWindow?.isMaximized() ?? false);
+ipcMain.handle('app:get-version', () => app.getVersion());
+
+function compareSemver(a, b) {
+  const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    const diff = (pa[i] || 0) - (pb[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+function fetchJson(url) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(
+      url,
+      { headers: { 'User-Agent': 'AutoTrack-Desktop', Accept: 'application/vnd.github+json' } },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          fetchJson(res.headers.location).then(resolve, reject);
+          return;
+        }
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          reject(new Error(`HTTP ${res.statusCode}`));
+          return;
+        }
+        let body = '';
+        res.on('data', (chunk) => { body += chunk; });
+        res.on('end', () => {
+          try {
+            resolve(JSON.parse(body));
+          } catch (err) {
+            reject(err);
+          }
+        });
+      },
+    );
+    req.on('error', reject);
+  });
+}
+
+function downloadFileWithProgress(url, destPath, onProgress, redirects = 0) {
+  return new Promise((resolve, reject) => {
+    if (redirects > 5) {
+      reject(new Error('Too many redirects'));
+      return;
+    }
+    const req = https.get(
+      url,
+      { headers: { 'User-Agent': 'AutoTrack-Desktop' } },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+          res.resume();
+          downloadFileWithProgress(res.headers.location, destPath, onProgress, redirects + 1).then(resolve, reject);
+          return;
+        }
+        if (res.statusCode !== 200) {
+          reject(new Error(`Download failed with HTTP ${res.statusCode}`));
+          return;
+        }
+        const total = parseInt(res.headers['content-length'] || '0', 10);
+        let downloaded = 0;
+        const file = fs.createWriteStream(destPath);
+        res.on('data', (chunk) => {
+          downloaded += chunk.length;
+          if (total > 0) {
+            onProgress(Math.min(100, Math.round((downloaded / total) * 100)));
+          }
+        });
+        res.pipe(file);
+        file.on('finish', () => {
+          file.close(() => resolve(destPath));
+        });
+        file.on('error', (err) => {
+          fs.unlink(destPath, () => {});
+          reject(err);
+        });
+      },
+    );
+    req.on('error', reject);
+  });
+}
+
+ipcMain.handle('app:check-update', async () => {
+  const currentVersion = app.getVersion();
+  const data = await fetchJson('https://api.github.com/repos/YahyaElBaw/GPS-Tracker-App/releases/latest');
+  const latestVersion = String(data?.tag_name || '').replace(/^v/i, '') || currentVersion;
+  const updateAvailable = compareSemver(latestVersion, currentVersion) > 0;
+  const assets = Array.isArray(data?.assets) ? data.assets : [];
+  const exeAsset = assets.find((a) => typeof a?.name === 'string' && a.name.toLowerCase().endsWith('.exe'));
+  return {
+    updateAvailable,
+    currentVersion,
+    latestVersion,
+    downloadUrl: exeAsset?.browser_download_url || '',
+    releaseUrl: data?.html_url || '',
+  };
+});
+
+ipcMain.handle('app:download-and-install-update', async (_event, downloadUrl) => {
+  if (
+    typeof downloadUrl !== 'string' ||
+    !/^https:\/\/(github\.com|objects\.githubusercontent\.com|release-assets\.githubusercontent\.com)\//i.test(downloadUrl)
+  ) {
+    throw new Error('URL de mise à jour invalide');
+  }
+  const destPath = path.join(app.getPath('temp'), 'AutoTrack-Update-Setup.exe');
+  await downloadFileWithProgress(downloadUrl, destPath, (pct) => {
+    mainWindow?.webContents.send('app:update-progress', pct);
+  });
+  const openErr = await shell.openPath(destPath);
+  if (openErr) {
+    throw new Error(openErr);
+  }
+  setTimeout(() => {
+    app.quit();
+  }, 500);
+  return { started: true };
+});
 
 app.whenReady().then(createWindow);
 
