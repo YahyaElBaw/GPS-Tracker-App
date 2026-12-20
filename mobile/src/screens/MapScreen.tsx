@@ -291,12 +291,6 @@ export default function MapScreen({ token, user, onLogout }: Props) {
             />
           </Pressable>
           <Pressable
-            onPress={handleStopFollow}
-            style={[styles.iconBtn, { backgroundColor: theme.bgRaised, borderColor: theme.border }]}
-          >
-            <Ionicons name="expand-outline" size={18} color={theme.brand} />
-          </Pressable>
-          <Pressable
             onPress={onLogout}
             style={[styles.iconBtn, { backgroundColor: theme.bgRaised, borderColor: theme.border }]}
           >
