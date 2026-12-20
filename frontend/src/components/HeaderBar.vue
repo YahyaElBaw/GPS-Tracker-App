@@ -39,13 +39,12 @@
         type="button"
         @click="handleAppUpdate"
         :disabled="updatingApp"
-        class="relative h-7 sm:h-8 px-2 sm:px-2.5 rounded-[10px] text-[11px] font-semibold flex items-center gap-1.5 border transition hover:opacity-90 disabled:opacity-50"
-        style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+        class="relative h-7 sm:h-8 px-2.5 rounded-[10px] text-[11px] font-semibold flex items-center gap-1.5 border border-[#10B981]/40 bg-[#10B981]/15 text-[#10B981] transition hover:bg-[#10B981]/25 disabled:opacity-50"
         :title="`Nouvelle version v${latestVersion} disponible — cliquer pour mettre à jour`"
       >
-        <Download :class="['w-3.5 h-3.5 text-[#10B981]', updatingApp ? 'animate-bounce' : '']" />
-        <span class="hidden lg:inline">{{ updatingApp ? 'Mise à jour…' : `MàJ v${latestVersion}` }}</span>
-        <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0" />
+        <Download :class="['w-3.5 h-3.5', updatingApp ? 'animate-bounce' : '']" />
+        <span>{{ updatingApp ? 'Mise à jour…' : `Update App · v${latestVersion}` }}</span>
+        <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse shrink-0" />
       </button>
 
       <!-- Update Feedback Toast -->
@@ -178,6 +177,7 @@ const menuOpen = ref(false);
 const menuRef = ref<HTMLElement | null>(null);
 const nowTick = ref(Date.now());
 let tickTimer: ReturnType<typeof setInterval> | null = null;
+let updateCheckTimer: ReturnType<typeof setInterval> | null = null;
 let mediaQuery: MediaQueryList | null = null;
 
 function applyTheme(dark: boolean) {
@@ -226,19 +226,15 @@ onMounted(() => {
   document.addEventListener('click', handleClickOutside);
   document.addEventListener('fullscreenchange', handleFullscreenChange);
 
-  apiClient
-    .get('/admin/updates')
-    .then((res) => {
-      updateAvailable.value = Boolean(res.data?.updateAvailable);
-      currentVersion.value = res.data?.currentVersion || '1.0.2';
-      latestVersion.value = res.data?.latestVersion || currentVersion.value;
-      downloadUrl.value = res.data?.downloadUrl || res.data?.releaseUrl || '';
-    })
-    .catch(() => {});
+  void pollForAppUpdate();
+  updateCheckTimer = setInterval(() => {
+    void pollForAppUpdate();
+  }, 5 * 60 * 1000);
 });
 
 onUnmounted(() => {
   if (tickTimer) clearInterval(tickTimer);
+  if (updateCheckTimer) clearInterval(updateCheckTimer);
   if (mediaQuery) mediaQuery.removeEventListener('change', handleSystemThemeChange);
   document.removeEventListener('click', handleClickOutside);
   document.removeEventListener('fullscreenchange', handleFullscreenChange);
@@ -248,6 +244,18 @@ function toggleTheme() {
   const next = !isDark.value;
   localStorage.setItem('autotrack_theme', next ? 'dark' : 'light');
   applyTheme(next);
+}
+
+async function pollForAppUpdate() {
+  try {
+    const res = await apiClient.get('/admin/updates');
+    updateAvailable.value = Boolean(res.data?.updateAvailable);
+    currentVersion.value = res.data?.currentVersion || '1.0.4';
+    latestVersion.value = res.data?.latestVersion || currentVersion.value;
+    downloadUrl.value = res.data?.downloadUrl || res.data?.releaseUrl || '';
+  } catch {
+    // ignore transient offline errors during background check
+  }
 }
 
 function showUpdateToast(msg: string) {
