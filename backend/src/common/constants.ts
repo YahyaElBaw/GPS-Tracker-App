@@ -1,0 +1,2 @@
+export const POSITION_STORE = 'POSITION_STORE';
+export const RENTAL_API_CLIENT = 'RENTAL_API_CLIENT';

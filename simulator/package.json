@@ -1,0 +1,10 @@
+{
+  "name": "gps-simulator",
+  "version": "1.0.0",
+  "description": "5-vehicle live GPS telemetry route simulator",
+  "private": true,
+  "main": "simulate.js",
+  "scripts": {
+    "start": "node simulate.js"
+  }
+}

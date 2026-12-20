@@ -1,0 +1,20 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+backend/.env
+frontend/.env
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local Scratch & Debug Files
+scratch/
+*.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db

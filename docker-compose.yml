@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: autotrack_api
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+      - NODE_ENV=production
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env}
+      - RENTAL_API_URL=${RENTAL_API_URL:-http://host.docker.internal:3000}
+      - RENTAL_API_KEY=${RENTAL_API_KEY:-}
+      - CARS_CACHE_TTL=300
+      - ONLINE_THRESHOLD_SEC=1800
+      - DEVICE_INGEST_TOKEN=${DEVICE_INGEST_TOKEN:?Set DEVICE_INGEST_TOKEN in .env}
+      - GPS_POLL_INTERVAL_MS=${GPS_POLL_INTERVAL_MS:-2000}
+      - TRACI_URL=${TRACI_URL:-https://traci.tn}
+      - TRACI_USER=${TRACI_USER:-}
+      - TRACI_PASS=${TRACI_PASS:-}
+      - TRACI_PLATES=${TRACI_PLATES:-}
+      - WINNOU_URL=${WINNOU_URL:-http://www.winnou.tn}
+      - WINNOU_USER=${WINNOU_USER:-}
+      - WINNOU_PASS=${WINNOU_PASS:-}
+      - WINNOU_PLATES=${WINNOU_PLATES:-}
+    networks:
+      - autotrack_net
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: autotrack_web
+    restart: unless-stopped
+    ports:
+      - "3001:80"
+    depends_on:
+      - api
+    networks:
+      - autotrack_net
+
+  simulator:
+    image: node:20-alpine
+    container_name: autotrack_simulator
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - ./simulator:/app
+    environment:
+      - API_URL=http://api:4000/positions
+      - DEVICE_TOKEN=${DEVICE_INGEST_TOKEN:?Set DEVICE_INGEST_TOKEN in .env}
+    command: ["node", "simulate.js"]
+    depends_on:
+      - api
+    networks:
+      - autotrack_net
+
+networks:
+  autotrack_net:
+    driver: bridge

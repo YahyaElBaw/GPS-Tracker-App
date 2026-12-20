@@ -1,0 +1,159 @@
+import { Injectable, Logger, Optional, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import * as bcrypt from 'bcryptjs';
+import { RentalApiAdapter } from './rental-api.adapter';
+import { RentalCar } from './interfaces/rental-car.interface';
+import { RentalUser } from './interfaces/rental-user.interface';
+import { Role } from '../common/roles.enum';
+import { GPS_DB_CONNECTION } from '../database/database.module';
+import { GpsCarDocument, GpsCarEntity } from '../database/schemas/gps-car.schema';
+import { GpsUserDocument, GpsUserEntity } from '../database/schemas/gps-user.schema';
+
+@Injectable()
+export class RentalApiClient {
+  private readonly logger = new Logger(RentalApiClient.name);
+  private readonly cacheTtlMs: number;
+
+  // In-memory cache for cars
+  private carsCache: RentalCar[] | null = null;
+  private cacheExpiresAt: number = 0;
+
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly adapter: RentalApiAdapter,
+    @Optional()
+    @InjectModel(GpsCarEntity.name, GPS_DB_CONNECTION)
+    private readonly gpsCarModel?: Model<GpsCarDocument>,
+    @Optional()
+    @InjectModel(GpsUserEntity.name, GPS_DB_CONNECTION)
+    private readonly gpsUserModel?: Model<GpsUserDocument>,
+  ) {
+    const ttlSeconds = parseInt(this.configService.get<string>('CARS_CACHE_TTL', '300'), 10);
+    this.cacheTtlMs = (isNaN(ttlSeconds) ? 300 : ttlSeconds) * 1000;
+  }
+
+  /**
+   * Authenticates strictly against the `gps_users` collection in MongoDB.
+   */
+  async login(emailOrCin: string, passwordOrPhone: string): Promise<RentalUser> {
+    const identifier = (emailOrCin || '').trim().toLowerCase();
+    if (!identifier || !passwordOrPhone || !this.gpsUserModel) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const dbUser = await this.gpsUserModel
+      .findOne({ email: identifier })
+      .lean()
+      .exec();
+
+    if (!dbUser) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const valid = await bcrypt.compare(passwordOrPhone, dbUser.passwordHash);
+    if (!valid) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    return {
+      id: String(dbUser._id),
+      email: dbUser.email,
+      fullName: dbUser.fullName,
+      role: dbUser.role,
+      assignedCarIds: dbUser.assignedCarIds || [],
+      activeRentedCarId: dbUser.activeRentedCarId,
+    };
+  }
+
+  private mapGpsCarDoc(doc: any): RentalCar {
+    return {
+      id: doc.rentalCarId || String(doc._id),
+      plate: doc.plate,
+      brand: doc.brand,
+      model: doc.model,
+      year: doc.year || 2024,
+      color: doc.color || 'White',
+      trackerId: doc.trackerId || doc.gpsImei || doc.plate || doc.rentalCarId,
+      currentRenterUserId: doc.currentRenterUserId || undefined,
+      fuelLevel: 85,
+      statusRental: doc.statusRental || 'available',
+      gpsImei: doc.gpsImei || '',
+      gpsProvider: doc.gpsProvider || '',
+    };
+  }
+
+  /**
+   * Returns cached car list if valid; otherwise reads from GPS DB (`gps_cars`)
+   * and falls back to built-in fleet list if DB is unavailable or empty.
+   */
+  async getCars(): Promise<RentalCar[]> {
+    const now = Date.now();
+    if (this.carsCache && now < this.cacheExpiresAt) {
+      return this.carsCache;
+    }
+
+    if (this.gpsCarModel) {
+      try {
+        const existingGpsCars = await this.gpsCarModel.find().lean().exec();
+        if (existingGpsCars.length > 0) {
+          this.carsCache = existingGpsCars.map((doc) => this.mapGpsCarDoc(doc));
+          this.cacheExpiresAt = now + this.cacheTtlMs;
+          return this.carsCache;
+        }
+      } catch (err: any) {
+        this.logger.warn(`GPS DB car read skipped: ${err.message}`);
+        if (this.carsCache) {
+          return this.carsCache;
+        }
+      }
+    }
+
+    this.carsCache = this.adapter.getMockCars();
+    this.cacheExpiresAt = now + this.cacheTtlMs;
+    return this.carsCache;
+  }
+
+  /**
+   * Force cache invalidation & reload
+   */
+  async refreshCache(): Promise<{ count: number; refreshedAt: Date }> {
+    this.carsCache = null;
+    this.cacheExpiresAt = 0;
+    const cars = await this.getCars();
+    return {
+      count: cars.length,
+      refreshedAt: new Date(),
+    };
+  }
+
+  /**
+   * Look up car by ID
+   */
+  async getCarById(id: string): Promise<RentalCar | null> {
+    const cars = await this.getCars();
+    return cars.find((c) => c.id === id) || null;
+  }
+
+  /**
+   * Look up user by ID from `gps_users` collection
+   */
+  async getUserById(id: string): Promise<RentalUser | null> {
+    if (!this.gpsUserModel) return null;
+    try {
+      const dbUser = await this.gpsUserModel.findById(id).lean().exec();
+      if (!dbUser) return null;
+      return {
+        id: String(dbUser._id),
+        email: dbUser.email,
+        fullName: dbUser.fullName,
+        role: dbUser.role,
+        assignedCarIds: dbUser.assignedCarIds || [],
+        activeRentedCarId: dbUser.activeRentedCarId,
+      };
+    } catch {
+      return null;
+    }
+  }
+}

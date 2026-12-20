@@ -1,0 +1,133 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-app: #F4F5FB;
+  --bg-panel: #FFFFFF;
+  --bg-raised: #F8F9FD;
+  --bg-panel-glass: rgba(255, 255, 255, 0.85);
+  --border-subtle: rgba(20, 23, 31, 0.08);
+  --text-primary: #14171F;
+  --text-secondary: #5A627A;
+  --brand-gradient: linear-gradient(135deg, #6366F1 0%, #4F46E5 50%, #7C3AED 100%);
+  --status-moving: #10B981;
+  --status-idle: #F59E0B;
+  --status-offline: #64748B;
+  --status-alert: #F43F5E;
+}
+
+html.dark {
+  --bg-app: #111528;
+  --bg-panel: #181D36;
+  --bg-raised: #212747;
+  --bg-panel-glass: rgba(24, 29, 54, 0.88);
+  --border-subtle: rgba(255, 255, 255, 0.09);
+  --text-primary: #F3F4FA;
+  --text-secondary: #A6ADCF;
+}
+
+body {
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.brand-gradient {
+  background: var(--brand-gradient);
+}
+
+.glass-panel {
+  background: var(--bg-panel-glass);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.45);
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(154, 160, 195, 0.25);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(154, 160, 195, 0.45);
+}
+
+/* Marker animations */
+@keyframes marker-pulse {
+  0% { transform: scale(1); opacity: 0.7; }
+  70% { transform: scale(1.65); opacity: 0; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+
+.marker-pulse-ring {
+  animation: marker-pulse 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+@keyframes card-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.card-stagger {
+  animation: card-fade-in 200ms ease-out both;
+}
+
+@keyframes status-flash {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  35% { box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.65); }
+}
+
+.status-flash {
+  animation: status-flash 700ms ease-out;
+}
+
+/* Leaflet overrides for control-room look */
+.custom-car-div-icon {
+  background: transparent;
+  border: none;
+}
+
+.leaflet-container {
+  background: var(--bg-app);
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.leaflet-container .leaflet-tile,
+.leaflet-container .leaflet-tile-pane img {
+  max-width: none !important;
+  max-height: none !important;
+}
+
+.osm-dark-tiles .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+}
+
+.custom-cluster-icon {
+  background: transparent;
+  border: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
