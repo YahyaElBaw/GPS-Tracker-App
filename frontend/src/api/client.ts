@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'https://gps-tracker-app-9nms.onrender.com';
 
 export const apiClient = axios.create({
   baseURL: apiBaseUrl,

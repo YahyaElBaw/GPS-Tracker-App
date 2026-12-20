@@ -23,7 +23,7 @@ export const useSocketStore = defineStore('socket', () => {
     }
 
     status.value = 'connecting';
-    const socketUrl = import.meta.env.VITE_WS_URL || 'http://localhost:4000';
+    const socketUrl = import.meta.env.VITE_WS_URL || 'https://gps-tracker-app-9nms.onrender.com';
 
     socket.value = io(`${socketUrl}/live`, {
       auth: {

@@ -1,6 +1,6 @@
 {
   "name": "gps-tracker-backend",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Live-only GPS tracking backend for car rental",
   "private": true,
   "license": "UNLICENSED",
