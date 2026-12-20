@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  PanResponder,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -14,6 +16,7 @@ import { io, Socket } from 'socket.io-client';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_BASE_URL, apiClient } from '../api';
+import BrandBubble from '../components/BrandBubble';
 import { getStatusColor, getStatusLabel, getTheme } from '../theme';
 import { CarPosition, CarStatus, CarWithLiveState, User } from '../types';
 
@@ -49,9 +52,49 @@ export default function MapScreen({ token, user, onLogout }: Props) {
   const [mapType, setMapType] = useState<'hybrid' | 'standard'>('hybrid');
   const [selectedCarId, setSelectedCarId] = useState<string | null>(null);
   const [followCar, setFollowCar] = useState(false);
-  const [listExpanded, setListExpanded] = useState(false);
+  const [drawerMode, setDrawerMode] = useState<'closed' | 'peek' | 'open'>('closed');
+  const [userClosedDrawer, setUserClosedDrawer] = useState(false);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | CarStatus>('all');
+
+  const activeCars = useMemo(() => cars.filter((c) => c.status === 'moving'), [cars]);
+
+  useEffect(() => {
+    if (activeCars.length > 0 && !userClosedDrawer && drawerMode === 'closed') {
+      setDrawerMode('peek');
+    } else if (activeCars.length === 0 && drawerMode === 'peek') {
+      setDrawerMode('closed');
+    }
+  }, [activeCars.length, userClosedDrawer, drawerMode]);
+
+  const drawerModeRef = useRef(drawerMode);
+  drawerModeRef.current = drawerMode;
+  const activeCountRef = useRef(activeCars.length);
+  activeCountRef.current = activeCars.length;
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 8,
+      onPanResponderRelease: (_, g) => {
+        const mode = drawerModeRef.current;
+        if (g.dy < -25) {
+          setUserClosedDrawer(false);
+          if (mode === 'closed') {
+            setDrawerMode(activeCountRef.current > 0 ? 'peek' : 'open');
+          } else if (mode === 'peek') {
+            setDrawerMode('open');
+          }
+        } else if (g.dy > 25) {
+          if (mode === 'open') {
+            setDrawerMode(activeCountRef.current > 0 ? 'peek' : 'closed');
+          } else if (mode === 'peek') {
+            setDrawerMode('closed');
+            setUserClosedDrawer(true);
+          }
+        }
+      },
+    }),
+  ).current;
 
   const selectedCar = useMemo(
     () => cars.find((c) => c.id === selectedCarId) || null,
@@ -184,7 +227,7 @@ export default function MapScreen({ token, user, onLogout }: Props) {
   function handleSelectCar(car: CarWithLiveState) {
     setSelectedCarId(car.id);
     setFollowCar(true);
-    setListExpanded(false);
+    setDrawerMode(activeCars.length > 0 && !userClosedDrawer ? 'peek' : 'closed');
     if (car.position && mapRef.current) {
       mapRef.current.animateToRegion(
         {
@@ -331,7 +374,7 @@ export default function MapScreen({ token, user, onLogout }: Props) {
       )}
 
       {/* Selected Car Bottom Detail Sheet */}
-      {selectedCar && !listExpanded && (
+      {selectedCar && drawerMode !== 'open' && (
         <View
           style={[
             styles.bottomSheet,
@@ -343,25 +386,34 @@ export default function MapScreen({ token, user, onLogout }: Props) {
           ]}
         >
           <View style={styles.sheetHeader}>
-            <View style={{ flex: 1 }}>
-              <View style={styles.plateRow}>
-                <View style={styles.plateBadge}>
-                  <Text style={styles.plateText}>{selectedCar.plate}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
+              <BrandBubble
+                brand={selectedCar.brand}
+                color={selectedCar.color}
+                size={46}
+                active={selectedCar.status === 'moving'}
+                selected
+              />
+              <View style={{ flex: 1 }}>
+                <View style={styles.plateRow}>
+                  <View style={styles.plateBadge}>
+                    <Text style={styles.plateText}>{selectedCar.plate}</Text>
+                  </View>
+                  <View
+                    style={[
+                      styles.statusPill,
+                      { backgroundColor: `${getStatusColor(selectedCar.status)}22` },
+                    ]}
+                  >
+                    <Text style={[styles.statusText, { color: getStatusColor(selectedCar.status) }]}>
+                      {getStatusLabel(selectedCar.status)}
+                    </Text>
+                  </View>
                 </View>
-                <View
-                  style={[
-                    styles.statusPill,
-                    { backgroundColor: `${getStatusColor(selectedCar.status)}22` },
-                  ]}
-                >
-                  <Text style={[styles.statusText, { color: getStatusColor(selectedCar.status) }]}>
-                    {getStatusLabel(selectedCar.status)}
-                  </Text>
-                </View>
+                <Text style={[styles.carTitle, { color: theme.textPrimary }]}>
+                  {selectedCar.brand} {selectedCar.model}
+                </Text>
               </View>
-              <Text style={[styles.carTitle, { color: theme.textPrimary }]}>
-                {selectedCar.brand} {selectedCar.model}
-              </Text>
             </View>
 
             <Pressable
@@ -395,32 +447,122 @@ export default function MapScreen({ token, user, onLogout }: Props) {
         </View>
       )}
 
-      {/* Fleet List Bottom Drawer (when no car selected or expanded) */}
-      {(!selectedCar || listExpanded) && (
+      {/* Closed Floating Pill to Re-Open Fleet Slider */}
+      {!selectedCar && drawerMode === 'closed' && (
+        <Pressable
+          onPress={() => {
+            setUserClosedDrawer(false);
+            setDrawerMode(activeCars.length > 0 ? 'peek' : 'open');
+          }}
+          style={[
+            styles.closedPill,
+            {
+              bottom: insets.bottom + 16,
+              backgroundColor: theme.bgPanel,
+              borderColor: theme.border,
+            },
+          ]}
+        >
+          <Ionicons name="chevron-up" size={16} color={theme.brand} />
+          <Text style={[styles.itemTitle, { color: theme.textPrimary }]}>
+            Flotte ({cars.length})
+          </Text>
+          {metrics.moving > 0 && (
+            <View style={[styles.activeCountBadge, { backgroundColor: `${theme.moving}22` }]}>
+              <View style={[styles.liveDot, { backgroundColor: theme.moving, width: 7, height: 7 }]} />
+              <Text style={{ fontSize: 11, fontWeight: '700', color: theme.moving }}>
+                {metrics.moving}
+              </Text>
+            </View>
+          )}
+        </Pressable>
+      )}
+
+      {/* Fleet List Bottom Drawer (Peek Active Bubbles or Full List) */}
+      {(!selectedCar || drawerMode === 'open') && drawerMode !== 'closed' && (
         <View
           style={[
             styles.bottomSheet,
             {
-              maxHeight: listExpanded ? '72%' : 84 + insets.bottom,
+              maxHeight: drawerMode === 'open' ? '74%' : undefined,
               paddingBottom: insets.bottom + 10,
               backgroundColor: theme.bgPanel,
               borderColor: theme.border,
             },
           ]}
         >
-          <Pressable onPress={() => setListExpanded((v) => !v)} style={styles.drawerHandleRow}>
+          <View {...panResponder.panHandlers} style={styles.drawerHandleRow}>
             <View style={styles.handleBar} />
             <View style={styles.drawerSummary}>
-              <Text style={[styles.carTitle, { color: theme.textPrimary }]}>
-                Flotte ({sortedFilteredCars.length})
-              </Text>
-              <Text style={[styles.subText, { color: theme.textSecondary }]}>
-                {metrics.moving} en route · {metrics.idle} à l'arrêt
-              </Text>
-            </View>
-          </Pressable>
+              <Pressable
+                onPress={() => setDrawerMode((m) => (m === 'open' ? (activeCars.length > 0 ? 'peek' : 'closed') : 'open'))}
+                style={{ flex: 1 }}
+              >
+                <Text style={[styles.carTitle, { color: theme.textPrimary }]}>
+                  {drawerMode === 'peek'
+                    ? `${activeCars.length} véhicule${activeCars.length > 1 ? 's' : ''} actif${activeCars.length > 1 ? 's' : ''}`
+                    : `Flotte (${sortedFilteredCars.length})`}
+                </Text>
+                <Text style={[styles.subText, { color: theme.textSecondary }]}>
+                  {metrics.moving} en route · {metrics.idle} à l'arrêt
+                </Text>
+              </Pressable>
 
-          {listExpanded && (
+              <View style={styles.topActions}>
+                <Pressable
+                  onPress={() => setDrawerMode((m) => (m === 'open' ? (activeCars.length > 0 ? 'peek' : 'closed') : 'open'))}
+                  style={[styles.iconBtn, { backgroundColor: theme.bgRaised, borderColor: theme.border }]}
+                >
+                  <Ionicons
+                    name={drawerMode === 'open' ? 'chevron-down' : 'chevron-up'}
+                    size={16}
+                    color={theme.textPrimary}
+                  />
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    setDrawerMode('closed');
+                    setUserClosedDrawer(true);
+                  }}
+                  style={[styles.iconBtn, { backgroundColor: theme.bgRaised, borderColor: theme.border }]}
+                >
+                  <Ionicons name="close" size={16} color={theme.textSecondary} />
+                </Pressable>
+              </View>
+            </View>
+          </View>
+
+          {drawerMode === 'peek' && activeCars.length > 0 && (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.bubblesRow}
+            >
+              {activeCars.map((car) => (
+                <Pressable
+                  key={car.id}
+                  onPress={() => handleSelectCar(car)}
+                  style={styles.bubbleItem}
+                >
+                  <BrandBubble
+                    brand={car.brand}
+                    color={car.color}
+                    size={52}
+                    active
+                    selected={car.id === selectedCarId}
+                  />
+                  <Text style={[styles.bubblePlate, { color: theme.textPrimary }]} numberOfLines={1}>
+                    {car.plate}
+                  </Text>
+                  <Text style={[styles.bubbleSpeed, { color: theme.moving }]}>
+                    {car.position ? `${Math.round(car.position.speed)} km/h` : '0 km/h'}
+                  </Text>
+                </Pressable>
+              ))}
+            </ScrollView>
+          )}
+
+          {drawerMode === 'open' && (
             <>
               <View style={[styles.searchBox, { backgroundColor: theme.bgRaised, borderColor: theme.border }]}>
                 <Ionicons name="search" size={16} color={theme.textSecondary} />
@@ -479,11 +621,12 @@ export default function MapScreen({ token, user, onLogout }: Props) {
                     ]}
                   >
                     <View style={styles.listLeft}>
-                      <View
-                        style={[
-                          styles.liveDot,
-                          { backgroundColor: getStatusColor(item.status) },
-                        ]}
+                      <BrandBubble
+                        brand={item.brand}
+                        color={item.color}
+                        size={40}
+                        active={item.status === 'moving'}
+                        selected={item.id === selectedCarId}
                       />
                       <View>
                         <Text style={[styles.itemTitle, { color: theme.textPrimary }]}>
@@ -656,4 +799,41 @@ const styles = StyleSheet.create({
   listLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   itemTitle: { fontSize: 13, fontWeight: '600' },
   speedText: { fontSize: 13, fontWeight: '700' },
+  closedPill: {
+    position: 'absolute',
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  activeCountBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  bubblesRow: {
+    gap: 14,
+    paddingVertical: 4,
+    paddingHorizontal: 2,
+  },
+  bubbleItem: {
+    alignItems: 'center',
+    width: 72,
+    gap: 4,
+  },
+  bubblePlate: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  bubbleSpeed: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
 });
