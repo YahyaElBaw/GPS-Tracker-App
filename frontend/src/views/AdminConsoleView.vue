@@ -638,62 +638,6 @@
               </button>
             </div>
 
-            <!-- GitHub Releases & Auto-Update -->
-            <div
-              class="rounded-[14px] p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-              style="background-color: var(--bg-raised); border-color: var(--border-subtle);"
-            >
-              <div class="space-y-1 min-w-0">
-                <div class="flex items-center gap-2 flex-wrap">
-                  <span class="font-display font-bold text-sm" style="color: var(--text-primary);">
-                    Mises à jour de l'application
-                  </span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-indigo-500/15 text-indigo-400">
-                    v{{ updateInfo?.currentVersion || '1.0.0' }}
-                  </span>
-                  <span
-                    v-if="updateInfo?.updateAvailable"
-                    class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#10B981]/15 text-[#10B981]"
-                  >
-                    Nouvelle version v{{ updateInfo.latestVersion }} disponible
-                  </span>
-                </div>
-                <p class="text-xs" style="color: var(--text-secondary);">
-                  Dépôt GitHub :
-                  <a
-                    :href="updateInfo?.repoUrl || 'https://github.com/YahyaElBaw/GPS-Tracker-App'"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="text-indigo-400 hover:underline"
-                  >
-                    YahyaElBaw/GPS-Tracker-App
-                  </a>
-                </p>
-              </div>
-
-              <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                <button
-                  type="button"
-                  @click="checkUpdates"
-                  :disabled="checkingUpdate"
-                  class="h-9 px-3.5 rounded-[10px] text-xs font-semibold border flex items-center gap-1.5 transition hover:opacity-85 disabled:opacity-50"
-                  style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
-                >
-                  <RefreshCw :class="['w-3.5 h-3.5', checkingUpdate ? 'animate-spin' : '']" />
-                  <span>Vérifier</span>
-                </button>
-                <button
-                  type="button"
-                  @click="runAutoUpdate"
-                  :disabled="updatingApp"
-                  class="h-9 px-4 rounded-[10px] text-xs font-semibold text-white brand-gradient flex items-center gap-1.5 hover:opacity-90 disabled:opacity-50"
-                >
-                  <Download class="w-3.5 h-3.5" />
-                  <span>{{ updatingApp ? 'Mise à jour…' : 'Mettre à jour' }}</span>
-                </button>
-              </div>
-            </div>
-
             <div v-if="systemStatus" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div
                 v-for="prov in providerCards"
@@ -915,7 +859,7 @@ import { getCarColor } from '../utils/car-color';
 import { CAR_BRANDS, getCarBrandLogoUrl } from '../utils/car-brands';
 import HeaderBar from '../components/HeaderBar.vue';
 import BrandLogo from '../components/BrandLogo.vue';
-import { ArrowLeft, Car, Users, Radio, Plus, Pencil, Trash2, RefreshCw, X, Search, AlertTriangle, LayoutGrid, List, Eye, EyeOff, Shield, User as UserIcon, Download } from 'lucide-vue-next';
+import { ArrowLeft, Car, Users, Radio, Plus, Pencil, Trash2, RefreshCw, X, Search, AlertTriangle, LayoutGrid, List, Eye, EyeOff, Shield, User as UserIcon } from 'lucide-vue-next';
 
 const carsStore = useCarsStore();
 const activeTab = ref<'cars' | 'users' | 'system'>('cars');
@@ -925,9 +869,6 @@ const carSearch = ref('');
 const saving = ref(false);
 const deleting = ref(false);
 const polling = ref(false);
-const checkingUpdate = ref(false);
-const updatingApp = ref(false);
-const updateInfo = ref<any>(null);
 const feedback = ref<{ type: 'ok' | 'error'; text: string } | null>(null);
 const confirmTarget = ref<{ type: 'car' | 'user'; id: string; label: string } | null>(null);
 
@@ -1025,49 +966,16 @@ function openEditUserModal(u: any) {
 
 async function loadAll() {
   try {
-    const [carsRes, usersRes, statusRes, updatesRes] = await Promise.all([
+    const [carsRes, usersRes, statusRes] = await Promise.all([
       apiClient.get('/admin/cars'),
       apiClient.get('/admin/users'),
       apiClient.get('/admin/status'),
-      apiClient.get('/admin/updates').catch(() => ({ data: null })),
     ]);
     adminCars.value = carsRes.data;
     adminUsers.value = usersRes.data;
     systemStatus.value = statusRes.data;
-    updateInfo.value = updatesRes.data;
   } catch (err: any) {
     feedback.value = { type: 'error', text: err.response?.data?.message || 'Erreur de chargement console' };
-  }
-}
-
-async function checkUpdates() {
-  checkingUpdate.value = true;
-  try {
-    const res = await apiClient.get('/admin/updates');
-    updateInfo.value = res.data;
-    feedback.value = {
-      type: 'ok',
-      text: res.data.updateAvailable
-        ? `Nouvelle version v${res.data.latestVersion} disponible !`
-        : `Vous utilisez la dernière version (v${res.data.currentVersion}).`,
-    };
-  } catch (err: any) {
-    feedback.value = { type: 'error', text: err.response?.data?.message || 'Erreur vérification mises à jour' };
-  } finally {
-    checkingUpdate.value = false;
-  }
-}
-
-async function runAutoUpdate() {
-  updatingApp.value = true;
-  feedback.value = null;
-  try {
-    const res = await apiClient.post('/admin/update-now');
-    feedback.value = { type: 'ok', text: res.data.message || 'Mise à jour lancée' };
-  } catch (err: any) {
-    feedback.value = { type: 'error', text: err.response?.data?.message || 'Mise à jour impossible' };
-  } finally {
-    updatingApp.value = false;
   }
 }
 

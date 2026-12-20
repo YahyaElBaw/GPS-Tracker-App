@@ -27,8 +27,25 @@
       </div>
     </div>
 
-    <!-- Right: Synchroniser, Theme Toggle, User Menu -->
+    <!-- Right: Update (Admin), Synchroniser, Fullscreen, Theme Toggle, User Menu -->
     <div class="flex items-center gap-2 shrink-0">
+      <button
+        v-if="authStore.userRole === 'admin'"
+        type="button"
+        @click="handleAppUpdate"
+        :disabled="updatingApp"
+        class="relative h-9 px-3 rounded-[12px] text-xs font-semibold flex items-center gap-1.5 border transition hover:opacity-90 disabled:opacity-50"
+        style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+        :title="updateAvailable ? `Nouvelle version v${latestVersion} disponible — cliquer pour mettre à jour` : `Version v${currentVersion} — vérifier / mettre à jour`"
+      >
+        <Download :class="['w-3.5 h-3.5 text-indigo-400', updatingApp ? 'animate-bounce' : '']" />
+        <span class="hidden lg:inline">{{ updatingApp ? 'Mise à jour…' : 'Mise à jour' }}</span>
+        <span
+          v-if="updateAvailable"
+          class="w-2 h-2 rounded-full bg-[#10B981] shrink-0"
+        />
+      </button>
+
       <button
         type="button"
         @click="handleSyncCars"
@@ -121,7 +138,7 @@ import { useAuthStore } from '../stores/auth';
 import { useSocketStore } from '../stores/socket';
 import { useCarsStore } from '../stores/cars';
 import { apiClient } from '../api/client';
-import { Navigation, Sun, Moon, LogOut, RefreshCw, ChevronDown, Maximize, Minimize } from 'lucide-vue-next';
+import { Navigation, Sun, Moon, LogOut, RefreshCw, ChevronDown, Maximize, Minimize, Download } from 'lucide-vue-next';
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -131,6 +148,10 @@ const carsStore = useCarsStore();
 const isDark = ref(true);
 const isFullscreen = ref(false);
 const syncing = ref(false);
+const updatingApp = ref(false);
+const updateAvailable = ref(false);
+const currentVersion = ref('1.0.0');
+const latestVersion = ref('1.0.0');
 const menuOpen = ref(false);
 const menuRef = ref<HTMLElement | null>(null);
 const nowTick = ref(Date.now());
@@ -182,6 +203,17 @@ onMounted(() => {
   }, 1000);
   document.addEventListener('click', handleClickOutside);
   document.addEventListener('fullscreenchange', handleFullscreenChange);
+
+  if (authStore.userRole === 'admin') {
+    apiClient
+      .get('/admin/updates')
+      .then((res) => {
+        updateAvailable.value = Boolean(res.data?.updateAvailable);
+        currentVersion.value = res.data?.currentVersion || '1.0.0';
+        latestVersion.value = res.data?.latestVersion || currentVersion.value;
+      })
+      .catch(() => {});
+  }
 });
 
 onUnmounted(() => {
@@ -195,6 +227,25 @@ function toggleTheme() {
   const next = !isDark.value;
   localStorage.setItem('autotrack_theme', next ? 'dark' : 'light');
   applyTheme(next);
+}
+
+async function handleAppUpdate() {
+  updatingApp.value = true;
+  try {
+    const check = await apiClient.get('/admin/updates');
+    updateAvailable.value = Boolean(check.data?.updateAvailable);
+    currentVersion.value = check.data?.currentVersion || '1.0.0';
+    latestVersion.value = check.data?.latestVersion || currentVersion.value;
+
+    if (updateAvailable.value) {
+      await apiClient.post('/admin/update-now');
+      updateAvailable.value = false;
+    }
+  } catch {
+    // ignore if offline or update hook not configured
+  } finally {
+    updatingApp.value = false;
+  }
 }
 
 async function handleSyncCars() {
