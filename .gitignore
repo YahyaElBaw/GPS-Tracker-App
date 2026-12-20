@@ -9,6 +9,7 @@ frontend/.env
 node_modules/
 dist/
 desktop/release/
+mobile/
 coverage/
 *.tsbuildinfo
 
