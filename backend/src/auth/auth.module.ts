@@ -21,7 +21,7 @@ import { RolesGuard } from './guards/roles.guard';
         }
         return {
           secret,
-          signOptions: { expiresIn: '15m' },
+          signOptions: { expiresIn: '7h' },
         };
       },
       inject: [ConfigService],

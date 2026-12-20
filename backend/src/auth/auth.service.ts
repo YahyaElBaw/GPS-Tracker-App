@@ -11,7 +11,7 @@ export class AuthService {
   ) {}
 
   /**
-   * Forwards credentials to rental API login and returns 15m internal JWT
+   * Authenticates user and returns 7h internal JWT
    */
   async login(emailOrCin: string, passwordOrPhone: string): Promise<{ accessToken: string; expiresIn: number; user: RentalUser }> {
     const user = await this.rentalApiClient.login(emailOrCin, passwordOrPhone);
@@ -26,12 +26,12 @@ export class AuthService {
     };
 
     const accessToken = this.jwtService.sign(payload, {
-      expiresIn: '15m',
+      expiresIn: '7h',
     });
 
     return {
       accessToken,
-      expiresIn: 15 * 60, // 15 minutes in seconds
+      expiresIn: 7 * 60 * 60, // 7 hours in seconds
       user,
     };
   }
