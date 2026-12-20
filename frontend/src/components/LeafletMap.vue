@@ -58,10 +58,10 @@
       </div>
     </div>
 
-    <!-- Bottom-Right Real Speedometer Counter when Right Drawer is Closed -->
+    <!-- Bottom-Right Dynamic Circular Speedometer when Right Drawer is Closed -->
     <div
       v-if="carsStore.selectedCar && !carsStore.drawerOpen"
-      class="absolute bottom-20 md:bottom-5 right-4 z-20 glass-panel rounded-[16px] p-3.5 flex items-center gap-3 shadow-panel"
+      class="absolute bottom-20 md:bottom-5 right-4 z-20 glass-panel rounded-[18px] p-3 flex items-center gap-3 shadow-panel"
     >
       <button
         type="button"
@@ -69,45 +69,49 @@
         class="flex items-center gap-3 text-left group"
         title="Ouvrir les détails du véhicule"
       >
-        <!-- Analog + Digital Speedometer Gauge (0–180 km/h) -->
-        <div class="relative w-24 h-16 shrink-0 flex items-end justify-center">
-          <svg viewBox="0 0 120 74" class="w-full h-full overflow-visible">
-            <!-- Background Track Arc -->
-            <path
-              d="M 12 64 A 48 48 0 0 1 108 64"
+        <!-- Full Circular Dynamic Speedometer Ring (0–180 km/h) -->
+        <div class="relative w-20 h-20 shrink-0 flex items-center justify-center">
+          <svg viewBox="0 0 100 100" class="w-full h-full -rotate-90">
+            <!-- Outer subtle pulse when moving -->
+            <circle
+              v-if="selectedSpeed > 2"
+              cx="50"
+              cy="50"
+              r="45"
               fill="none"
-              stroke="rgba(154, 160, 195, 0.2)"
-              stroke-width="8"
-              stroke-linecap="round"
+              :stroke="speedGaugeColor"
+              stroke-opacity="0.2"
+              stroke-width="2"
+              class="animate-pulse"
             />
-            <!-- Active Speed Arc -->
-            <path
-              d="M 12 64 A 48 48 0 0 1 108 64"
+            <!-- Background Track -->
+            <circle
+              cx="50"
+              cy="50"
+              r="38"
+              fill="none"
+              stroke="rgba(154, 160, 195, 0.18)"
+              stroke-width="8"
+            />
+            <!-- Dynamic Progress Circle -->
+            <circle
+              cx="50"
+              cy="50"
+              r="38"
               fill="none"
               :stroke="speedGaugeColor"
               stroke-width="8"
               stroke-linecap="round"
-              stroke-dasharray="150.8"
-              :stroke-dashoffset="speedArcOffset"
+              :stroke-dasharray="CIRCLE_CIRCUMFERENCE"
+              :stroke-dashoffset="circleDashOffset"
               class="transition-all duration-500 ease-out"
             />
-            <!-- Needle -->
-            <g
-              :style="{
-                transformOrigin: '60px 64px',
-                transform: `rotate(${speedNeedleDeg}deg)`,
-              }"
-              class="transition-transform duration-500 ease-out"
-            >
-              <line x1="60" y1="64" x2="60" y2="22" stroke="#F43F5E" stroke-width="2.5" stroke-linecap="round" />
-              <circle cx="60" cy="64" r="4.5" fill="#F1F2F9" stroke="#6366F1" stroke-width="2" />
-            </g>
           </svg>
-          <div class="absolute bottom-0 text-center leading-none">
-            <span class="font-display font-bold text-lg tabular-nums" style="color: var(--text-primary);">
+          <div class="absolute inset-0 flex flex-col items-center justify-center leading-none">
+            <span class="font-display font-bold text-xl tabular-nums" style="color: var(--text-primary);">
               {{ selectedSpeed }}
             </span>
-            <span class="text-[9px] font-medium ml-0.5" style="color: var(--text-secondary);">km/h</span>
+            <span class="text-[9px] font-medium mt-0.5" style="color: var(--text-secondary);">km/h</span>
           </div>
         </div>
 
@@ -121,10 +125,10 @@
               {{ carsStore.selectedCar.plate }}
             </span>
           </div>
-          <div class="text-[11px] truncate max-w-[120px] mt-0.5" style="color: var(--text-secondary);">
+          <div class="text-[11px] truncate max-w-[115px] mt-0.5" style="color: var(--text-secondary);">
             {{ carsStore.selectedCar.brand }} {{ carsStore.selectedCar.model }}
           </div>
-          <div class="text-[10px] text-indigo-400 font-medium mt-0.5 group-hover:underline">
+          <div class="text-[10px] text-indigo-400 font-medium mt-1 group-hover:underline">
             Voir détails
           </div>
         </div>
@@ -133,12 +137,12 @@
       <button
         type="button"
         @click="carsStore.closeFollow()"
-        class="w-8 h-8 rounded-[10px] flex items-center justify-center border transition hover:bg-[#F43F5E]/15 hover:text-[#F43F5E] self-start"
+        class="w-7 h-7 rounded-[9px] flex items-center justify-center border transition hover:bg-[#F43F5E]/15 hover:text-[#F43F5E] self-start"
         style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-secondary);"
         title="Arrêter le suivi et recadrer la flotte"
         aria-label="Arrêter le suivi"
       >
-        <X class="w-4 h-4" />
+        <X class="w-3.5 h-3.5" />
       </button>
     </div>
   </div>
@@ -216,12 +220,12 @@ const carsStore = useCarsStore();
 const socketStore = useSocketStore();
 
 const MAX_GAUGE_SPEED = 180;
+const CIRCLE_CIRCUMFERENCE = 2 * Math.PI * 38;
 const selectedSpeed = computed(() =>
   carsStore.selectedCar?.position ? Math.max(0, Math.round(carsStore.selectedCar.position.speed)) : 0,
 );
 const speedRatio = computed(() => Math.min(1, selectedSpeed.value / MAX_GAUGE_SPEED));
-const speedArcOffset = computed(() => 150.8 * (1 - speedRatio.value));
-const speedNeedleDeg = computed(() => -90 + speedRatio.value * 180);
+const circleDashOffset = computed(() => CIRCLE_CIRCUMFERENCE * (1 - speedRatio.value));
 const speedGaugeColor = computed(() => {
   if (selectedSpeed.value > 110) return '#F43F5E';
   if (selectedSpeed.value > 2) return '#10B981';

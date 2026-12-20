@@ -1,7 +1,7 @@
 <template>
   <aside
     v-if="car"
-    class="fixed md:static inset-x-0 bottom-0 md:inset-auto z-40 md:z-20 w-full md:w-[400px] h-[75vh] md:h-full shrink-0 rounded-t-[16px] md:rounded-none border-t md:border-t-0 md:border-l shadow-panel flex flex-col overflow-hidden transition-transform duration-200 ease-out"
+    class="fixed md:static inset-x-0 bottom-0 md:inset-auto z-40 md:z-20 w-full md:w-[320px] h-[72vh] md:h-full shrink-0 rounded-t-[16px] md:rounded-none border-t md:border-t-0 md:border-l shadow-panel flex flex-col overflow-hidden transition-transform duration-200 ease-out"
     style="background-color: var(--bg-panel); border-color: var(--border-subtle);"
   >
     <!-- Mobile Drag Handle -->
@@ -11,29 +11,29 @@
 
     <!-- Header -->
     <div
-      class="px-5 py-4 border-b flex items-start justify-between gap-3 shrink-0"
+      class="px-4 py-3 border-b flex items-start justify-between gap-2.5 shrink-0"
       style="border-color: var(--border-subtle);"
     >
-      <div class="min-w-0 flex-1 space-y-1.5">
-        <div class="flex items-center gap-2 flex-wrap">
-          <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0B0D1A] text-[#F1F2F9] border border-white/15 font-mono text-xs font-semibold tabular-nums tracking-wider">
-            <span class="text-[9px] px-1 rounded bg-indigo-500/25 text-indigo-300 font-bold">TN</span>
+      <div class="min-w-0 flex-1 space-y-1">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#0B0D1A] text-[#F1F2F9] border border-white/15 font-mono text-[11px] font-semibold tabular-nums tracking-wider">
+            <span class="text-[8px] px-1 rounded bg-indigo-500/25 text-indigo-300 font-bold">TN</span>
             <span>{{ car.plate }}</span>
           </div>
           <StatusBadge :status="car.status" />
         </div>
 
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2">
           <BrandLogo
             :brand="car.brand"
-            rounded-class="w-8 h-8 rounded-[9px]"
+            rounded-class="w-7 h-7 rounded-[8px]"
           />
-          <h2 class="font-display font-bold text-base truncate" style="color: var(--text-primary);">
+          <h2 class="font-display font-bold text-sm truncate" style="color: var(--text-primary);">
             {{ car.brand }} {{ car.model }}
           </h2>
         </div>
 
-        <p class="text-xs tabular-nums" style="color: var(--text-secondary);">
+        <p class="text-[11px] tabular-nums" style="color: var(--text-secondary);">
           {{ lastPositionLabel }}
         </p>
       </div>
@@ -41,45 +41,45 @@
       <button
         type="button"
         @click="$emit('close')"
-        class="w-8 h-8 rounded-[10px] flex items-center justify-center border transition hover:opacity-80 shrink-0"
+        class="w-7 h-7 rounded-[9px] flex items-center justify-center border transition hover:opacity-80 shrink-0"
         style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-secondary);"
         aria-label="Fermer le panneau"
       >
-        <X class="w-4 h-4" />
+        <X class="w-3.5 h-3.5" />
       </button>
     </div>
 
     <!-- Scrollable Body -->
-    <div class="flex-1 overflow-y-auto p-5 space-y-4">
+    <div class="flex-1 overflow-y-auto p-3.5 space-y-3">
       <!-- Stat Grid (existing fields only) -->
-      <div class="grid grid-cols-2 gap-2.5">
+      <div class="grid grid-cols-2 gap-2">
         <div
-          class="rounded-[12px] p-3 border"
+          class="rounded-[10px] p-2.5 border"
           style="background-color: var(--bg-raised); border-color: var(--border-subtle);"
         >
-          <div class="flex items-center gap-1.5 text-[11px]" style="color: var(--text-secondary);">
-            <Gauge class="w-3.5 h-3.5 text-indigo-400" />
+          <div class="flex items-center gap-1 text-[10px]" style="color: var(--text-secondary);">
+            <Gauge class="w-3 h-3 text-indigo-400" />
             <span>Vitesse</span>
           </div>
-          <div class="mt-1 font-display font-bold text-lg tabular-nums" style="color: var(--text-primary);">
-            {{ currentSpeed }} <span class="text-xs font-normal" style="color: var(--text-secondary);">km/h</span>
+          <div class="mt-0.5 font-display font-bold text-base tabular-nums" style="color: var(--text-primary);">
+            {{ currentSpeed }} <span class="text-[11px] font-normal" style="color: var(--text-secondary);">km/h</span>
           </div>
         </div>
 
         <div
-          class="rounded-[12px] p-3 border"
+          class="rounded-[10px] p-2.5 border"
           style="background-color: var(--bg-raised); border-color: var(--border-subtle);"
         >
-          <div class="flex items-center gap-1.5 text-[11px]" style="color: var(--text-secondary);">
-            <KeyRound class="w-3.5 h-3.5 text-amber-400" />
+          <div class="flex items-center gap-1 text-[10px]" style="color: var(--text-secondary);">
+            <KeyRound class="w-3 h-3 text-amber-400" />
             <span>Contact</span>
           </div>
-          <div class="mt-1.5 flex items-center gap-2">
+          <div class="mt-1 flex items-center gap-1.5">
             <span
               class="w-2 h-2 rounded-full"
               :style="{ backgroundColor: isIgnitionOn ? '#10B981' : '#64748B' }"
             />
-            <span class="font-display font-semibold text-sm" style="color: var(--text-primary);">
+            <span class="font-display font-semibold text-xs" style="color: var(--text-primary);">
               {{ isIgnitionOn ? 'Allumé' : 'Éteint' }}
             </span>
           </div>
@@ -87,28 +87,28 @@
 
         <div
           v-if="typeof car.fuelLevel === 'number'"
-          class="rounded-[12px] p-3 border"
+          class="rounded-[10px] p-2.5 border"
           style="background-color: var(--bg-raised); border-color: var(--border-subtle);"
         >
-          <div class="flex items-center gap-1.5 text-[11px]" style="color: var(--text-secondary);">
-            <Fuel class="w-3.5 h-3.5 text-amber-400" />
+          <div class="flex items-center gap-1 text-[10px]" style="color: var(--text-secondary);">
+            <Fuel class="w-3 h-3 text-amber-400" />
             <span>Carburant</span>
           </div>
-          <div class="mt-1 font-display font-bold text-base tabular-nums" style="color: var(--text-primary);">
+          <div class="mt-0.5 font-display font-bold text-sm tabular-nums" style="color: var(--text-primary);">
             {{ car.fuelLevel }}%
           </div>
         </div>
 
         <div
           v-if="gpsProviderName"
-          class="rounded-[12px] p-3 border"
+          class="rounded-[10px] p-2.5 border"
           style="background-color: var(--bg-raised); border-color: var(--border-subtle);"
         >
-          <div class="flex items-center gap-1.5 text-[11px]" style="color: var(--text-secondary);">
-            <Radio class="w-3.5 h-3.5 text-[#10B981]" />
+          <div class="flex items-center gap-1 text-[10px]" style="color: var(--text-secondary);">
+            <Radio class="w-3 h-3 text-[#10B981]" />
             <span>Fournisseur</span>
           </div>
-          <div class="mt-1 font-display font-semibold text-sm truncate" style="color: var(--text-primary);">
+          <div class="mt-0.5 font-display font-semibold text-xs truncate" style="color: var(--text-primary);">
             {{ gpsProviderName }}
           </div>
         </div>
@@ -116,19 +116,19 @@
 
       <!-- Coordinates + Copy -->
       <div
-        class="rounded-[12px] p-3.5 border space-y-2"
+        class="rounded-[10px] p-3 border space-y-2"
         style="background-color: var(--bg-raised); border-color: var(--border-subtle);"
       >
         <div class="flex items-center justify-between">
-          <div class="flex items-center gap-1.5 text-xs font-semibold" style="color: var(--text-primary);">
-            <MapPin class="w-3.5 h-3.5 text-[#10B981]" />
+          <div class="flex items-center gap-1.5 text-[11px] font-semibold" style="color: var(--text-primary);">
+            <MapPin class="w-3 h-3 text-[#10B981]" />
             <span>Coordonnées GPS</span>
           </div>
           <button
             v-if="car.position"
             type="button"
             @click="copyCoords"
-            class="px-2 py-1 rounded-[8px] text-[11px] font-semibold flex items-center gap-1 border transition hover:opacity-80"
+            class="px-2 py-0.5 rounded-[7px] text-[10px] font-semibold flex items-center gap-1 border transition hover:opacity-80"
             style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
           >
             <Check v-if="copied" class="w-3 h-3 text-[#10B981]" />
@@ -137,17 +137,17 @@
           </button>
         </div>
 
-        <div class="font-mono text-xs tabular-nums" style="color: var(--text-secondary);">
+        <div class="font-mono text-[11px] tabular-nums" style="color: var(--text-secondary);">
           {{ car.position ? `${car.position.lat.toFixed(6)}, ${car.position.lng.toFixed(6)}` : 'En attente de signal GPS' }}
         </div>
 
         <div
           v-if="car.position && typeof car.position.heading === 'number'"
-          class="pt-2 border-t flex items-center justify-between text-[11px] tabular-nums"
+          class="pt-1.5 border-t flex items-center justify-between text-[10px] tabular-nums"
           style="border-color: var(--border-subtle); color: var(--text-secondary);"
         >
-          <span class="flex items-center gap-1.5">
-            <Compass class="w-3.5 h-3.5 text-indigo-400" />
+          <span class="flex items-center gap-1">
+            <Compass class="w-3 h-3 text-indigo-400" />
             Cap
           </span>
           <span class="font-mono font-semibold" style="color: var(--text-primary);">
@@ -157,11 +157,11 @@
 
         <div
           v-if="carImei"
-          class="pt-2 border-t flex items-center justify-between text-[11px] tabular-nums"
+          class="pt-1.5 border-t flex items-center justify-between text-[10px] tabular-nums"
           style="border-color: var(--border-subtle); color: var(--text-secondary);"
         >
-          <span class="flex items-center gap-1.5">
-            <Cpu class="w-3.5 h-3.5" />
+          <span class="flex items-center gap-1">
+            <Cpu class="w-3 h-3" />
             IMEI
           </span>
           <span class="font-mono" style="color: var(--text-primary);">
@@ -171,14 +171,14 @@
       </div>
 
       <!-- Actions -->
-      <div class="space-y-2 pt-1">
+      <div class="space-y-1.5 pt-0.5">
         <div class="grid grid-cols-2 gap-2">
           <button
             type="button"
             :disabled="!car.position"
             @click="carsStore.toggleFollow()"
             :class="[
-              'h-10 px-3 rounded-[12px] text-xs font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-40',
+              'h-9 px-2.5 rounded-[10px] text-[11px] font-semibold flex items-center justify-center gap-1.5 transition disabled:opacity-40',
               carsStore.followSelectedCar ? 'brand-gradient text-white shadow-md' : 'border hover:opacity-90'
             ]"
             :style="!carsStore.followSelectedCar ? { backgroundColor: 'var(--bg-raised)', borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' } : undefined"
@@ -191,7 +191,7 @@
             type="button"
             :disabled="!car.position"
             @click="carsStore.centerOnCar(car.id)"
-            class="h-10 px-3 rounded-[12px] text-xs font-semibold flex items-center justify-center gap-1.5 border transition hover:opacity-90 disabled:opacity-40"
+            class="h-9 px-2.5 rounded-[10px] text-[11px] font-semibold flex items-center justify-center gap-1.5 border transition hover:opacity-90 disabled:opacity-40"
             style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
           >
             <Crosshair class="w-3.5 h-3.5 text-indigo-400" />
@@ -204,7 +204,7 @@
           :href="googleMapsUrl"
           target="_blank"
           rel="noopener noreferrer"
-          class="w-full h-10 px-3 rounded-[12px] text-xs font-semibold flex items-center justify-center gap-1.5 border transition hover:opacity-90"
+          class="w-full h-9 px-3 rounded-[10px] text-[11px] font-semibold flex items-center justify-center gap-1.5 border transition hover:opacity-90"
           style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
         >
           <ExternalLink class="w-3.5 h-3.5 text-indigo-400" />

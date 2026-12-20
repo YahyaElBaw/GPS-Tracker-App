@@ -9,9 +9,14 @@
         <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] brand-gradient flex items-center justify-center shadow-sm shadow-indigo-500/20">
           <Navigation class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
         </div>
-        <span class="font-display font-bold text-sm sm:text-base tracking-tight" style="color: var(--text-primary);">
-          AutoTrack
-        </span>
+        <div class="leading-tight">
+          <span class="font-display font-bold text-sm sm:text-base tracking-tight block" style="color: var(--text-primary);">
+            AutoTrack
+          </span>
+          <span class="font-mono text-[9px] leading-none block" style="color: var(--text-secondary);">
+            v{{ currentVersion }}
+          </span>
+        </div>
       </div>
 
       <!-- Live status & last update -->
@@ -30,19 +35,17 @@
     <!-- Right: Update, Synchroniser, Fullscreen, Theme Toggle, User Menu -->
     <div class="flex items-center gap-1.5 shrink-0 relative">
       <button
+        v-if="updateAvailable"
         type="button"
         @click="handleAppUpdate"
         :disabled="updatingApp"
         class="relative h-7 sm:h-8 px-2 sm:px-2.5 rounded-[10px] text-[11px] font-semibold flex items-center gap-1.5 border transition hover:opacity-90 disabled:opacity-50"
         style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
-        :title="updateAvailable ? `Nouvelle version v${latestVersion} disponible — cliquer pour mettre à jour` : `Version v${currentVersion} — vérifier les mises à jour`"
+        :title="`Nouvelle version v${latestVersion} disponible — cliquer pour mettre à jour`"
       >
-        <Download :class="['w-3.5 h-3.5 text-indigo-400', updatingApp ? 'animate-bounce' : '']" />
-        <span class="hidden lg:inline">{{ updatingApp ? 'Vérification…' : 'Mise à jour' }}</span>
-        <span
-          v-if="updateAvailable"
-          class="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0"
-        />
+        <Download :class="['w-3.5 h-3.5 text-[#10B981]', updatingApp ? 'animate-bounce' : '']" />
+        <span class="hidden lg:inline">{{ updatingApp ? 'Mise à jour…' : `MàJ v${latestVersion}` }}</span>
+        <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] shrink-0" />
       </button>
 
       <!-- Update Feedback Toast -->

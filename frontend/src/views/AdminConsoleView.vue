@@ -163,143 +163,13 @@
 
               <button
                 type="button"
-                @click="openNewCarForm"
+                @click="openNewCarModal"
                 class="h-9 px-4 rounded-[12px] text-xs font-semibold text-white brand-gradient flex items-center justify-center gap-1.5 hover:opacity-90 transition shrink-0"
               >
                 <Plus class="w-3.5 h-3.5" />
                 <span>Ajouter un véhicule</span>
               </button>
             </div>
-
-            <!-- Add / Edit Form -->
-            <form
-              v-if="showCarForm"
-              @submit.prevent="saveCar"
-              class="rounded-[14px] p-4 border space-y-4"
-              style="background-color: var(--bg-raised); border-color: var(--border-subtle);"
-            >
-              <div class="flex items-center justify-between">
-                <span class="font-display font-semibold text-sm" style="color: var(--text-primary);">
-                  {{ editingCarId ? 'Modifier le véhicule' : 'Nouveau véhicule' }}
-                </span>
-                <button type="button" @click="showCarForm = false" class="text-xs hover:underline" style="color: var(--text-secondary);">
-                  Annuler
-                </button>
-              </div>
-
-              <!-- Visual Brand Logo Picker -->
-              <div class="space-y-1.5">
-                <span class="text-[11px] font-medium block" style="color: var(--text-secondary);">
-                  Choisir une marque (logo)
-                </span>
-                <div class="grid grid-cols-4 sm:grid-cols-8 gap-2">
-                  <button
-                    v-for="b in CAR_BRANDS"
-                    :key="b.name"
-                    type="button"
-                    @click="carForm.brand = b.name"
-                    :class="[
-                      'rounded-[10px] p-2 border flex flex-col items-center gap-1 transition hover:border-indigo-400/60',
-                      carForm.brand.toLowerCase() === b.name.toLowerCase() ? 'ring-2 ring-indigo-500 border-indigo-500' : ''
-                    ]"
-                    style="background-color: var(--bg-panel); border-color: var(--border-subtle);"
-                  >
-                    <div class="w-7 h-7 rounded-[8px] bg-white/95 p-1 flex items-center justify-center">
-                      <img :src="b.logoUrl" :alt="b.name" class="w-full h-full object-contain" loading="lazy" />
-                    </div>
-                    <span class="text-[10px] font-medium truncate w-full text-center" style="color: var(--text-primary);">
-                      {{ b.name }}
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <label class="space-y-1 block">
-                  <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Immatriculation *</span>
-                  <input
-                    v-model="carForm.plate"
-                    required
-                    placeholder="260 TN 4987"
-                    class="w-full h-9 px-3 rounded-[10px] text-xs border focus:outline-none"
-                    style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
-                  />
-                </label>
-
-                <label class="space-y-1 block">
-                  <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Marque *</span>
-                  <input
-                    v-model="carForm.brand"
-                    required
-                    placeholder="Hyundai"
-                    class="w-full h-9 px-3 rounded-[10px] text-xs border focus:outline-none"
-                    style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
-                  />
-                </label>
-
-                <label class="space-y-1 block">
-                  <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Modèle *</span>
-                  <input
-                    v-model="carForm.model"
-                    required
-                    placeholder="i20"
-                    class="w-full h-9 px-3 rounded-[10px] text-xs border focus:outline-none"
-                    style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
-                  />
-                </label>
-
-                <label class="space-y-1 block">
-                  <span class="text-[11px] font-medium" style="color: var(--text-secondary);">IMEI Boîtier GPS</span>
-                  <input
-                    v-model="carForm.gpsImei"
-                    placeholder="862604128000671"
-                    class="w-full h-9 px-3 rounded-[10px] text-xs font-mono border focus:outline-none"
-                    style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
-                  />
-                </label>
-
-                <label class="space-y-1 block">
-                  <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Fournisseur GPS</span>
-                  <select
-                    v-model="carForm.gpsProvider"
-                    class="w-full h-9 px-3 rounded-[10px] text-xs border focus:outline-none"
-                    style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
-                  >
-                    <option value="">Aucun</option>
-                    <option value="traci">Traci.tn</option>
-                    <option value="winnou">Winnou.tn</option>
-                  </select>
-                </label>
-
-                <label class="space-y-1 block">
-                  <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Couleur</span>
-                  <div class="flex items-center gap-2">
-                    <input
-                      v-model="carForm.color"
-                      type="color"
-                      class="w-10 h-9 rounded-[8px] border cursor-pointer bg-transparent p-0.5 shrink-0"
-                      style="border-color: var(--border-subtle);"
-                    />
-                    <input
-                      v-model="carForm.color"
-                      placeholder="#ffffff"
-                      class="flex-1 h-9 px-3 rounded-[10px] text-xs font-mono border focus:outline-none"
-                      style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
-                    />
-                  </div>
-                </label>
-              </div>
-
-              <div class="flex justify-end">
-                <button
-                  type="submit"
-                  :disabled="saving"
-                  class="h-9 px-5 rounded-[10px] text-xs font-semibold text-white brand-gradient hover:opacity-90 disabled:opacity-50"
-                >
-                  {{ saving ? 'Enregistrement…' : 'Enregistrer' }}
-                </button>
-              </div>
-            </form>
 
             <!-- Vehicles Grid / Lines -->
             <div :class="carsViewMode === 'grid' ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4' : 'space-y-2'">
@@ -625,17 +495,28 @@
           <div v-else class="space-y-4">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <h2 class="font-display font-semibold text-sm" style="color: var(--text-primary);">
-                État des fournisseurs GPS
+                Fournisseurs GPS ({{ providerCards.length }})
               </h2>
-              <button
-                type="button"
-                @click="forcePoll"
-                :disabled="polling"
-                class="h-9 px-4 rounded-[12px] text-xs font-semibold text-white brand-gradient flex items-center gap-1.5 hover:opacity-90 disabled:opacity-50"
-              >
-                <RefreshCw :class="['w-3.5 h-3.5', polling ? 'animate-spin' : '']" />
-                <span>{{ polling ? 'Synchronisation…' : 'Forcer le poll GPS' }}</span>
-              </button>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  @click="openNewProviderModal"
+                  class="h-9 px-3.5 rounded-[12px] text-xs font-semibold border flex items-center gap-1.5 transition hover:opacity-85"
+                  style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+                >
+                  <Plus class="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Ajouter un fournisseur</span>
+                </button>
+                <button
+                  type="button"
+                  @click="forcePoll"
+                  :disabled="polling"
+                  class="h-9 px-4 rounded-[12px] text-xs font-semibold text-white brand-gradient flex items-center gap-1.5 hover:opacity-90 disabled:opacity-50"
+                >
+                  <RefreshCw :class="['w-3.5 h-3.5', polling ? 'animate-spin' : '']" />
+                  <span>{{ polling ? 'Synchronisation…' : 'Forcer le poll GPS' }}</span>
+                </button>
+              </div>
             </div>
 
             <div v-if="systemStatus" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -691,6 +572,235 @@
         </section>
       </div>
     </main>
+
+    <!-- Add / Edit Car Modal -->
+    <div
+      v-if="showCarModal"
+      class="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+      @click.self="showCarModal = false"
+    >
+      <form
+        @submit.prevent="saveCar"
+        class="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-[16px] border p-5 shadow-panel space-y-4"
+        style="background-color: var(--bg-panel); border-color: var(--border-subtle);"
+      >
+        <div class="flex items-center justify-between">
+          <h3 class="font-display font-bold text-sm" style="color: var(--text-primary);">
+            {{ editingCarId ? 'Modifier le véhicule' : 'Ajouter un véhicule' }}
+          </h3>
+          <button
+            type="button"
+            @click="showCarModal = false"
+            class="w-8 h-8 rounded-[9px] flex items-center justify-center border hover:opacity-80"
+            style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-secondary);"
+          >
+            <X class="w-4 h-4" />
+          </button>
+        </div>
+
+        <!-- Visual Brand Logo Picker -->
+        <div class="space-y-1.5">
+          <span class="text-[11px] font-medium block" style="color: var(--text-secondary);">
+            Choisir une marque (logo)
+          </span>
+          <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+            <button
+              v-for="b in CAR_BRANDS"
+              :key="b.name"
+              type="button"
+              @click="carForm.brand = b.name"
+              :class="[
+                'rounded-[10px] p-2 border flex flex-col items-center gap-1 transition hover:border-indigo-400/60',
+                carForm.brand.toLowerCase() === b.name.toLowerCase() ? 'ring-2 ring-indigo-500 border-indigo-500' : ''
+              ]"
+              style="background-color: var(--bg-raised); border-color: var(--border-subtle);"
+            >
+              <div class="w-7 h-7 rounded-[8px] bg-white/95 p-1 flex items-center justify-center">
+                <img :src="b.logoUrl" :alt="b.name" class="w-full h-full object-contain" loading="lazy" />
+              </div>
+              <span class="text-[10px] font-medium truncate w-full text-center" style="color: var(--text-primary);">
+                {{ b.name }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label class="space-y-1 block">
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Immatriculation *</span>
+            <input
+              v-model="carForm.plate"
+              required
+              placeholder="260 TN 4987"
+              class="w-full h-9 px-3 rounded-[10px] text-xs border focus:outline-none"
+              style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+            />
+          </label>
+
+          <label class="space-y-1 block">
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Marque *</span>
+            <input
+              v-model="carForm.brand"
+              required
+              placeholder="Hyundai"
+              class="w-full h-9 px-3 rounded-[10px] text-xs border focus:outline-none"
+              style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+            />
+          </label>
+
+          <label class="space-y-1 block">
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Modèle *</span>
+            <input
+              v-model="carForm.model"
+              required
+              placeholder="i20"
+              class="w-full h-9 px-3 rounded-[10px] text-xs border focus:outline-none"
+              style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+            />
+          </label>
+
+          <label class="space-y-1 block">
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">IMEI Boîtier GPS</span>
+            <input
+              v-model="carForm.gpsImei"
+              placeholder="862604128000671"
+              class="w-full h-9 px-3 rounded-[10px] text-xs font-mono border focus:outline-none"
+              style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+            />
+          </label>
+
+          <label class="space-y-1 block">
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Fournisseur GPS</span>
+            <select
+              v-model="carForm.gpsProvider"
+              class="w-full h-9 px-3 rounded-[10px] text-xs border focus:outline-none"
+              style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+            >
+              <option value="">Aucun</option>
+              <option value="traci">Traci.tn</option>
+              <option value="winnou">Winnou.tn</option>
+              <option v-for="cp in customProviders" :key="cp.key" :value="cp.key">
+                {{ cp.name }}
+              </option>
+            </select>
+          </label>
+
+          <label class="space-y-1 block">
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Couleur</span>
+            <div class="flex items-center gap-2">
+              <input
+                v-model="carForm.color"
+                type="color"
+                class="w-10 h-9 rounded-[8px] border cursor-pointer bg-transparent p-0.5 shrink-0"
+                style="border-color: var(--border-subtle);"
+              />
+              <input
+                v-model="carForm.color"
+                placeholder="#ffffff"
+                class="flex-1 h-9 px-3 rounded-[10px] text-xs font-mono border focus:outline-none"
+                style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+              />
+            </div>
+          </label>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            @click="showCarModal = false"
+            class="h-9 px-3.5 rounded-[10px] text-xs font-semibold border transition hover:opacity-85"
+            style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+          >
+            Annuler
+          </button>
+          <button
+            type="submit"
+            :disabled="saving"
+            class="h-9 px-5 rounded-[10px] text-xs font-semibold text-white brand-gradient hover:opacity-90 disabled:opacity-50"
+          >
+            {{ saving ? 'Enregistrement…' : 'Enregistrer' }}
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- Add Provider Modal -->
+    <div
+      v-if="showProviderModal"
+      class="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+      @click.self="showProviderModal = false"
+    >
+      <form
+        @submit.prevent="saveProvider"
+        class="w-full max-w-md rounded-[16px] border p-5 shadow-panel space-y-4"
+        style="background-color: var(--bg-panel); border-color: var(--border-subtle);"
+      >
+        <div class="flex items-center justify-between">
+          <h3 class="font-display font-bold text-sm" style="color: var(--text-primary);">
+            Ajouter un fournisseur GPS
+          </h3>
+          <button
+            type="button"
+            @click="showProviderModal = false"
+            class="w-8 h-8 rounded-[9px] flex items-center justify-center border hover:opacity-80"
+            style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-secondary);"
+          >
+            <X class="w-4 h-4" />
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          <label class="space-y-1 block">
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Nom du fournisseur *</span>
+            <input
+              v-model="providerForm.name"
+              required
+              placeholder="ex: Teltonika / Traccar"
+              class="w-full h-9 px-3 rounded-[10px] text-xs border focus:outline-none"
+              style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+            />
+          </label>
+
+          <label class="space-y-1 block">
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">Domaine / URL *</span>
+            <input
+              v-model="providerForm.domain"
+              required
+              placeholder="ex: gps.exemple.tn"
+              class="w-full h-9 px-3 rounded-[10px] text-xs border focus:outline-none"
+              style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+            />
+          </label>
+
+          <label class="space-y-1 block">
+            <span class="text-[11px] font-medium" style="color: var(--text-secondary);">URL du logo (optionnel)</span>
+            <input
+              v-model="providerForm.logoUrl"
+              placeholder="https://..."
+              class="w-full h-9 px-3 rounded-[10px] text-xs border focus:outline-none"
+              style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+            />
+          </label>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            @click="showProviderModal = false"
+            class="h-9 px-3.5 rounded-[10px] text-xs font-semibold border transition hover:opacity-85"
+            style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+          >
+            Annuler
+          </button>
+          <button
+            type="submit"
+            class="h-9 px-5 rounded-[10px] text-xs font-semibold text-white brand-gradient hover:opacity-90"
+          >
+            Ajouter
+          </button>
+        </div>
+      </form>
+    </div>
 
     <!-- Add / Edit User Modal -->
     <div
@@ -899,10 +1009,35 @@ const activeProvidersCount = computed(() => {
   return (systemStatus.value.traci?.running ? 1 : 0) + (systemStatus.value.winnou?.running ? 1 : 0);
 });
 
+const customProviders = ref<Array<{ key: string; name: string; domain: string; logoUrl: string }>>(
+  JSON.parse(localStorage.getItem('autotrack_custom_providers') || '[]'),
+);
+const showProviderModal = ref(false);
+const providerForm = ref({ name: '', domain: '', logoUrl: '' });
+
+function openNewProviderModal() {
+  providerForm.value = { name: '', domain: '', logoUrl: '' };
+  showProviderModal.value = true;
+}
+
+function saveProvider() {
+  const name = providerForm.value.name.trim();
+  const domain = providerForm.value.domain.trim();
+  if (!name || !domain) return;
+  const key = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const logoUrl =
+    providerForm.value.logoUrl.trim() ||
+    `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+  customProviders.value.push({ key, name, domain, logoUrl });
+  localStorage.setItem('autotrack_custom_providers', JSON.stringify(customProviders.value));
+  showProviderModal.value = false;
+  feedback.value = { type: 'ok', text: `Fournisseur ${name} ajouté` };
+}
+
 const providerLogoErrors = ref<Record<string, boolean>>({});
 const providerCards = computed(() => {
   if (!systemStatus.value) return [];
-  return [
+  const base = [
     {
       key: 'traci',
       name: 'Traci.tn',
@@ -922,9 +1057,21 @@ const providerCards = computed(() => {
       data: systemStatus.value.winnou,
     },
   ];
+  for (const cp of customProviders.value) {
+    base.push({
+      key: cp.key,
+      name: cp.name,
+      domain: cp.domain,
+      logoUrl: cp.logoUrl,
+      gradient: 'linear-gradient(135deg, #6366F1 0%, #4F46E5 100%)',
+      accent: '#6366F1',
+      data: { running: false, status: { matchedCount: 0, totalCount: 0, lastSuccessAt: null, lastError: null } },
+    });
+  }
+  return base;
 });
 
-const showCarForm = ref(false);
+const showCarModal = ref(false);
 const editingCarId = ref<string | null>(null);
 const carForm = ref({
   plate: '',
@@ -981,10 +1128,10 @@ async function loadAll() {
 
 onMounted(loadAll);
 
-function openNewCarForm() {
+function openNewCarModal() {
   editingCarId.value = null;
   carForm.value = { plate: '', brand: '', model: '', gpsImei: '', gpsProvider: '', color: '#ffffff' };
-  showCarForm.value = true;
+  showCarModal.value = true;
 }
 
 function openEditCarForm(car: any) {
@@ -997,7 +1144,7 @@ function openEditCarForm(car: any) {
     gpsProvider: car.gpsProvider || '',
     color: car.color || '#ffffff',
   };
-  showCarForm.value = true;
+  showCarModal.value = true;
 }
 
 async function saveCar() {
@@ -1011,7 +1158,7 @@ async function saveCar() {
       await apiClient.post('/admin/cars', carForm.value);
       feedback.value = { type: 'ok', text: 'Véhicule ajouté' };
     }
-    showCarForm.value = false;
+    showCarModal.value = false;
     await Promise.all([loadAll(), carsStore.fetchCars()]);
   } catch (err: any) {
     feedback.value = { type: 'error', text: err.response?.data?.message || 'Erreur lors de la sauvegarde' };
