@@ -217,29 +217,53 @@ export default function MapScreen({ token, user, onLogout }: Props) {
           if (!car.position) return null;
           const isSelected = car.id === selectedCarId;
           const statusColor = getStatusColor(car.status);
+          const hasHeading = typeof car.position.heading === 'number' && !Number.isNaN(car.position.heading);
+          const ringColor = isSelected ? theme.brand : statusColor;
           return (
             <Marker
               key={car.id}
               coordinate={{ latitude: car.position.lat, longitude: car.position.lng }}
+              anchor={{ x: 0.5, y: 0.5 }}
               onPress={() => handleSelectCar(car)}
               title={`${car.brand} ${car.model}`}
               description={`${car.plate} · ${Math.round(car.position.speed)} km/h`}
             >
               <View
                 style={[
-                  styles.markerOuter,
-                  {
-                    borderColor: isSelected ? theme.brand : statusColor,
-                    backgroundColor: car.color || '#181D36',
-                    transform: [{ scale: isSelected ? 1.15 : 1 }],
-                  },
+                  styles.markerWrapper,
+                  { transform: [{ scale: isSelected ? 1.15 : 1 }] },
                 ]}
               >
-                <Ionicons
-                  name="car-sport"
-                  size={16}
-                  color={car.color?.toLowerCase() === '#ffffff' ? '#0B0D1A' : '#FFFFFF'}
-                />
+                {hasHeading && (
+                  <View
+                    style={[
+                      styles.headingOrbit,
+                      { transform: [{ rotate: `${car.position.heading}deg` }] },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.headingArrow,
+                        { borderBottomColor: ringColor },
+                      ]}
+                    />
+                  </View>
+                )}
+                <View
+                  style={[
+                    styles.markerOuter,
+                    {
+                      borderColor: ringColor,
+                      backgroundColor: car.color || '#181D36',
+                    },
+                  ]}
+                >
+                  <Ionicons
+                    name="car-sport"
+                    size={16}
+                    color={car.color?.toLowerCase() === '#ffffff' ? '#0B0D1A' : '#FFFFFF'}
+                  />
+                </View>
               </View>
             </Marker>
           );
@@ -522,10 +546,32 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     borderRadius: 999,
   },
+  markerWrapper: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headingOrbit: {
+    position: 'absolute',
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+  },
+  headingArrow: {
+    width: 0,
+    height: 0,
+    borderLeftWidth: 5,
+    borderRightWidth: 5,
+    borderBottomWidth: 8,
+    borderLeftColor: 'transparent',
+    borderRightColor: 'transparent',
+  },
   markerOuter: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     borderWidth: 3,
     alignItems: 'center',
     justifyContent: 'center',
