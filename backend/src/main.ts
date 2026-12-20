@@ -25,7 +25,8 @@ async function bootstrap() {
         !origin ||
         allowedList.length === 0 ||
         allowedList.includes(origin) ||
-        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)
+        /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin) ||
+        /^https:\/\/gps-tracker-mobileapp(-[a-z0-9-]+)?\.vercel\.app$/i.test(origin)
       ) {
         callback(null, true);
       } else {
