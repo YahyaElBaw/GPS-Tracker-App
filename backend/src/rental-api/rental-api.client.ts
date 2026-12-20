@@ -34,6 +34,20 @@ export class RentalApiClient {
     this.cacheTtlMs = (isNaN(ttlSeconds) ? 300 : ttlSeconds) * 1000;
   }
 
+  private async ensureDbReady(): Promise<boolean> {
+    const model = this.gpsUserModel || this.gpsCarModel;
+    if (!model) return false;
+    try {
+      await Promise.race([
+        model.db.asPromise(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('DB timeout')), 5000)),
+      ]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /**
    * Authenticates strictly against the `gps_users` collection in MongoDB.
    */
@@ -42,6 +56,8 @@ export class RentalApiClient {
     if (!identifier || !passwordOrPhone || !this.gpsUserModel) {
       throw new UnauthorizedException('Invalid credentials');
     }
+
+    await this.ensureDbReady();
 
     const dbUser = await this.gpsUserModel
       .findOne({ email: identifier })
@@ -96,6 +112,7 @@ export class RentalApiClient {
 
     if (this.gpsCarModel) {
       try {
+        await this.ensureDbReady();
         const existingGpsCars = await this.gpsCarModel.find().lean().exec();
         if (existingGpsCars.length > 0) {
           this.carsCache = existingGpsCars.map((doc) => this.mapGpsCarDoc(doc));
