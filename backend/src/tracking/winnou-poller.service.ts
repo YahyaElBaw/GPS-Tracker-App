@@ -12,16 +12,19 @@ import { CarPosition } from '../positions/interfaces/position.interface';
 import { WinnouPositionEntry } from './interfaces/winnou.interface';
 import {
   AdaptivePollConfig,
+  ErrorBackoffTracker,
   ProviderActivityTracker,
   buildCarLookupMaps,
   findMatchingCar,
-  hasPositionChanged,
+  isValidGpsCoordinates,
   normalizePlate,
+  parseUtcGpsTimestamp,
+  processNormalizedPosition,
 } from './tracking.utils';
 
 @Injectable()
 export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
-  private static readonly FETCH_TIMEOUT_MS = 8000;
+  private static readonly FETCH_TIMEOUT_MS = 10000;
 
   private readonly logger = new Logger(WinnouPollerService.name);
   private readonly baseUrl: string;
@@ -30,6 +33,7 @@ export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
   private readonly pollConfig: AdaptivePollConfig;
   private readonly allowedPlates: Set<string>;
   private readonly activity = new ProviderActivityTracker();
+  private readonly backoff = new ErrorBackoffTracker();
 
   private cookie: string | null = null;
   private timer: NodeJS.Timeout | null = null;
@@ -153,12 +157,16 @@ export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) {
       clearTimeout(this.timer);
     }
-    const nextDelay =
+    const baseDelay =
       delayMs ??
       this.activity.getNextDelay(
         this.liveGateway.hasConnectedClients(),
         this.pollConfig,
       );
+    const nextDelay =
+      delayMs !== undefined
+        ? baseDelay
+        : Math.max(baseDelay, this.backoff.currentDelayMs);
     this.timer = setTimeout(async () => {
       await this.poll();
       this.scheduleNext();
@@ -262,11 +270,14 @@ export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
   async poll(): Promise<void> {
     if (this.inFlight) return;
     this.inFlight = true;
+    const startedAt = Date.now();
     this.status.lastPollAt = new Date();
 
     try {
       if (!this.cookie && !(await this.login())) {
         this.status.lastError = 'login failed';
+        const waitMs = this.backoff.recordFailure();
+        this.logger.warn(`[winnou] Poll failed (login failed) in ${Date.now() - startedAt}ms; backoff ${waitMs}ms`);
         return;
       }
 
@@ -280,6 +291,8 @@ export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
 
       if (!res.ok) {
         this.status.lastError = `realtime fetch failed (${res.status})`;
+        const waitMs = this.backoff.recordFailure();
+        this.logger.warn(`[winnou] ${this.status.lastError} in ${Date.now() - startedAt}ms; backoff ${waitMs}ms`);
         return;
       }
 
@@ -290,16 +303,13 @@ export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
       } catch {
         this.cookie = null;
         this.status.lastError = 'non-JSON response (session expired)';
+        const waitMs = this.backoff.recordFailure();
+        this.logger.warn(`[winnou] ${this.status.lastError} in ${Date.now() - startedAt}ms; backoff ${waitMs}ms`);
         return;
       }
 
       const allCars = await this.rentalApiClient.getCars();
       const carMaps = buildCarLookupMaps(allCars);
-      const nowMs = Date.now();
-      const fullSweep = this.activity.isFullSweepDue(
-        nowMs,
-        this.pollConfig.fullSweepIntervalMs,
-      );
       let matched = 0;
       let total = 0;
 
@@ -309,7 +319,10 @@ export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
 
         const lat = Number(entry[2]);
         const lng = Number(entry[3]);
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        if (!isValidGpsCoordinates(lat, lng)) continue;
+
+        const timestamp = parseUtcGpsTimestamp(entry[0]);
+        if (!timestamp) continue;
 
         total += 1;
         const plate = this.plateByImei.get(imei) ?? '';
@@ -320,18 +333,10 @@ export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
         if (!car) continue;
 
         matched += 1;
-        if (!fullSweep && !this.activity.isCarActive(car.id)) {
-          continue;
-        }
-
         const speed = Number(entry[6]) || 0;
         this.activity.updateCarActivity(car.id, speed);
 
         const heading = Number(entry[5]) || 0;
-        const timestamp = entry[0]
-          ? new Date(entry[0]).toISOString()
-          : new Date().toISOString();
-
         const position: CarPosition = {
           carId: car.id,
           lat,
@@ -345,24 +350,24 @@ export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
           imei: cleanImei || car.gpsImei || '',
         };
 
-        const prev = await this.positionsService.getPosition(car.id);
-        if (hasPositionChanged(prev, position)) {
-          await this.positionsService.savePosition(position);
-          this.liveGateway.broadcastPositionUpdate(position);
-        }
+        await processNormalizedPosition(
+          position,
+          this.positionsService,
+          this.liveGateway,
+        );
       }
 
-      if (fullSweep) {
-        this.activity.markFullSweep(nowMs);
-      }
-
+      this.backoff.recordSuccess();
       this.status.matchedCount = matched;
       this.status.totalCount = total;
       this.status.lastSuccessAt = new Date();
       this.status.lastError = null;
     } catch (err: any) {
       this.status.lastError = err.message || String(err);
-      this.logger.error(`Winnou poll error: ${this.status.lastError}`);
+      const waitMs = this.backoff.recordFailure();
+      this.logger.error(
+        `[winnou] Poll error after ${Date.now() - startedAt}ms: ${this.status.lastError} (backoff ${waitMs}ms)`,
+      );
     } finally {
       this.inFlight = false;
     }

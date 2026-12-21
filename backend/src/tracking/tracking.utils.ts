@@ -1,5 +1,7 @@
 import { CarPosition } from '../positions/interfaces/position.interface';
 import { RentalCar } from '../rental-api/interfaces/rental-car.interface';
+import { PositionsService } from '../positions/positions.service';
+import { LiveGateway } from '../live/live.gateway';
 
 export const normalizePlate = (plate: string): string =>
   String(plate || '')
@@ -54,21 +56,107 @@ export function findMatchingCar(
   return undefined;
 }
 
+export function haversineMeters(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number,
+): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+export function parseUtcGpsTimestamp(raw: string | number | undefined | null): string | null {
+  if (raw === undefined || raw === null || raw === '') return null;
+  const d = new Date(raw);
+  const ms = d.getTime();
+  if (!Number.isFinite(ms)) return null;
+  // Reject future dates (> 60s ahead of server clock)
+  if (ms > Date.now() + 60_000) return null;
+  return d.toISOString();
+}
+
+export function isValidGpsCoordinates(lat: number, lng: number): boolean {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+  if (lat === 0 && lng === 0) return false;
+  if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return false;
+  return true;
+}
+
 /**
  * Returns true only when telemetry values meaningfully changed compared to the last cached position.
- * Prevents redundant DB writes and WebSocket broadcasts for stationary/unchanged vehicles.
+ * Rejects older timestamps and ignores GPS drift under 15m while parked.
  */
 export function hasPositionChanged(
   prev: CarPosition | null,
   next: CarPosition,
 ): boolean {
   if (!prev) return true;
+
+  const prevMs = new Date(prev.timestamp).getTime();
+  const nextMs = new Date(next.timestamp).getTime();
+  if (Number.isFinite(prevMs) && Number.isFinite(nextMs) && nextMs < prevMs) {
+    return false;
+  }
+
+  const isParked = prev.speed <= 2 && next.speed <= 2;
+  if (isParked) {
+    const movedMeters = haversineMeters(prev.lat, prev.lng, next.lat, next.lng);
+    if (movedMeters < 15 && Math.round(prev.speed) === Math.round(next.speed)) {
+      return false;
+    }
+  }
+
   if (Math.abs(prev.lat - next.lat) > 1e-6) return true;
   if (Math.abs(prev.lng - next.lng) > 1e-6) return true;
   if (Math.round(prev.speed) !== Math.round(next.speed)) return true;
   if (Math.round(prev.heading ?? 0) !== Math.round(next.heading ?? 0)) return true;
   if (prev.timestamp !== next.timestamp) return true;
   return false;
+}
+
+/**
+ * Broadcasts first, saves after, only when position meaningfully changed.
+ */
+export async function processNormalizedPosition(
+  position: CarPosition,
+  positionsService: PositionsService,
+  liveGateway: LiveGateway,
+): Promise<boolean> {
+  const prev = await positionsService.getPosition(position.carId);
+  if (!hasPositionChanged(prev, position)) {
+    return false;
+  }
+  liveGateway.broadcastPositionUpdate(position);
+  await positionsService.savePosition(position);
+  return true;
+}
+
+export class ErrorBackoffTracker {
+  private static readonly STEPS_MS = [5000, 10000, 20000, 40000, 80000, 120000];
+  private failures = 0;
+
+  recordFailure(): number {
+    const idx = Math.min(this.failures, ErrorBackoffTracker.STEPS_MS.length - 1);
+    this.failures += 1;
+    return ErrorBackoffTracker.STEPS_MS[idx];
+  }
+
+  recordSuccess(): void {
+    this.failures = 0;
+  }
+
+  get currentDelayMs(): number {
+    if (this.failures === 0) return 0;
+    const idx = Math.min(this.failures - 1, ErrorBackoffTracker.STEPS_MS.length - 1);
+    return ErrorBackoffTracker.STEPS_MS[idx];
+  }
 }
 
 export interface AdaptivePollConfig {
@@ -80,7 +168,7 @@ export interface AdaptivePollConfig {
 
 /**
  * Tracks which cars on a provider are actively moving (speed > 2 km/h)
- * and computes the optimal next poll delay + whether a full-fleet sweep is due.
+ * and computes the optimal next poll delay.
  */
 export class ProviderActivityTracker {
   private readonly activeCarIds = new Set<string>();

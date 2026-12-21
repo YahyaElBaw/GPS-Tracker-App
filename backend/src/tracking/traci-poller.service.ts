@@ -15,18 +15,21 @@ import {
 } from './interfaces/traci.interface';
 import {
   AdaptivePollConfig,
+  ErrorBackoffTracker,
   ProviderActivityTracker,
   buildCarLookupMaps,
   findMatchingCar,
-  hasPositionChanged,
+  isValidGpsCoordinates,
   normalizePlate,
+  parseUtcGpsTimestamp,
+  processNormalizedPosition,
 } from './tracking.utils';
 
 @Injectable()
 export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
   private static readonly BASE_PATH = '/ws_rimtrack_all';
   private static readonly VEHICLE_CACHE_TTL_MS = 10 * 60 * 1000;
-  private static readonly FETCH_TIMEOUT_MS = 8000;
+  private static readonly FETCH_TIMEOUT_MS = 10000;
 
   private readonly logger = new Logger(TraciPollerService.name);
   private readonly baseUrl: string;
@@ -35,6 +38,7 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
   private readonly pollConfig: AdaptivePollConfig;
   private readonly allowedPlates: Set<string>;
   private readonly activity = new ProviderActivityTracker();
+  private readonly backoff = new ErrorBackoffTracker();
 
   private token: string | null = null;
   private timer: NodeJS.Timeout | null = null;
@@ -157,12 +161,16 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
     if (this.timer) {
       clearTimeout(this.timer);
     }
-    const nextDelay =
+    const baseDelay =
       delayMs ??
       this.activity.getNextDelay(
         this.liveGateway.hasConnectedClients(),
         this.pollConfig,
       );
+    const nextDelay =
+      delayMs !== undefined
+        ? baseDelay
+        : Math.max(baseDelay, this.backoff.currentDelayMs);
     this.timer = setTimeout(async () => {
       await this.poll();
       this.scheduleNext();
@@ -250,6 +258,7 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
   async poll(): Promise<void> {
     if (this.inFlight) return;
     this.inFlight = true;
+    const startedAt = Date.now();
     this.status.lastPollAt = new Date();
 
     try {
@@ -259,6 +268,8 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
       ) {
         const ok = await this.refreshVehicleMap();
         if (!ok && this.plateByDevice.size === 0) {
+          const waitMs = this.backoff.recordFailure();
+          this.logger.warn(`[traci] Vehicle map fetch failed in ${Date.now() - startedAt}ms; backoff ${waitMs}ms`);
           return;
         }
       }
@@ -268,24 +279,23 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
       );
       if (!rtRes || !rtRes.ok) {
         this.status.lastError = `realtime fetch failed (${rtRes?.status ?? 'no response'})`;
+        const waitMs = this.backoff.recordFailure();
+        this.logger.warn(`[traci] ${this.status.lastError} in ${Date.now() - startedAt}ms; backoff ${waitMs}ms`);
         return;
       }
 
       const records = (await rtRes.json()) as TraciRealTimeRecord[];
       const allCars = await this.rentalApiClient.getCars();
       const carMaps = buildCarLookupMaps(allCars);
-      const nowMs = Date.now();
-      const fullSweep = this.activity.isFullSweepDue(
-        nowMs,
-        this.pollConfig.fullSweepIntervalMs,
-      );
 
       let matched = 0;
       for (const rec of records) {
-        const lat = rec.coordinate?.lat;
-        const lng = rec.coordinate?.lng;
-        if (typeof lat !== 'number' || typeof lng !== 'number') continue;
-        if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+        const lat = Number(rec.coordinate?.lat);
+        const lng = Number(rec.coordinate?.lng);
+        if (!isValidGpsCoordinates(lat, lng)) continue;
+
+        const timestamp = parseUtcGpsTimestamp(rec.recordTime);
+        if (!timestamp) continue;
 
         const devInfo = this.plateByDevice.get(rec.idDevice);
         if (!devInfo) continue;
@@ -297,18 +307,10 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
         if (!car) continue;
 
         matched += 1;
-        if (!fullSweep && !this.activity.isCarActive(car.id)) {
-          continue;
-        }
-
         const speed = Number(rec.speed) || 0;
         this.activity.updateCarActivity(car.id, speed);
 
         const heading = Number(rec.rotationAngle ?? rec.heading) || 0;
-        const timestamp = rec.recordTime
-          ? new Date(rec.recordTime).toISOString()
-          : new Date().toISOString();
-
         const position: CarPosition = {
           carId: car.id,
           lat,
@@ -322,24 +324,24 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
           imei: devImei || car.gpsImei || '',
         };
 
-        const prev = await this.positionsService.getPosition(car.id);
-        if (hasPositionChanged(prev, position)) {
-          await this.positionsService.savePosition(position);
-          this.liveGateway.broadcastPositionUpdate(position);
-        }
+        await processNormalizedPosition(
+          position,
+          this.positionsService,
+          this.liveGateway,
+        );
       }
 
-      if (fullSweep) {
-        this.activity.markFullSweep(nowMs);
-      }
-
+      this.backoff.recordSuccess();
       this.status.matchedCount = matched;
       this.status.totalCount = records.length;
       this.status.lastSuccessAt = new Date();
       this.status.lastError = null;
     } catch (err: any) {
       this.status.lastError = err.message || String(err);
-      this.logger.error(`Traci poll error: ${this.status.lastError}`);
+      const waitMs = this.backoff.recordFailure();
+      this.logger.error(
+        `[traci] Poll error after ${Date.now() - startedAt}ms: ${this.status.lastError} (backoff ${waitMs}ms)`,
+      );
     } finally {
       this.inFlight = false;
     }
