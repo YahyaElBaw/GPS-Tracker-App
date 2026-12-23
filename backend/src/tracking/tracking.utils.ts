@@ -141,6 +141,38 @@ export async function processNormalizedPosition(
   liveGateway: LiveGateway,
 ): Promise<boolean> {
   const prev = await positionsService.getPosition(position.carId);
+  if (!prev) {
+    liveGateway.broadcastPositionUpdate(position);
+    await positionsService.savePosition(position);
+    return true;
+  }
+
+  const prevMs = new Date(prev.timestamp).getTime();
+  const nextMs = new Date(position.timestamp).getTime();
+  if (Number.isFinite(prevMs) && Number.isFinite(nextMs) && nextMs < prevMs) {
+    return false;
+  }
+
+  const isParked = prev.speed <= 2 && position.speed <= 2;
+  const movedMeters = isParked
+    ? haversineMeters(prev.lat, prev.lng, position.lat, position.lng)
+    : Infinity;
+
+  if (isParked && movedMeters < 15 && Math.round(prev.speed) === Math.round(position.speed)) {
+    // Ignore < 15m coordinate drift while parked, but refresh heartbeat timestamp so "last seen" and online status stay accurate
+    if (Number.isFinite(nextMs) && Number.isFinite(prevMs) && nextMs > prevMs) {
+      const refreshed: CarPosition = {
+        ...prev,
+        timestamp: position.timestamp,
+        receivedAt: position.receivedAt,
+      };
+      liveGateway.broadcastPositionUpdate(refreshed);
+      await positionsService.savePosition(refreshed);
+      return true;
+    }
+    return false;
+  }
+
   if (!hasPositionChanged(prev, position)) {
     return false;
   }

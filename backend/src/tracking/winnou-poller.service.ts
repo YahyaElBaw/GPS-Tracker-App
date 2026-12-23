@@ -69,12 +69,12 @@ export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
     const activeMs = isNaN(activeInterval) || activeInterval < 1000 ? 10000 : activeInterval;
 
     const parkedInterval = parseInt(
-      this.configService.get<string>('GPS_POLL_PARKED_INTERVAL_MS', '45000'),
+      this.configService.get<string>('GPS_POLL_PARKED_INTERVAL_MS', '15000'),
       10,
     );
     const parkedMs =
       isNaN(parkedInterval) || parkedInterval < activeMs
-        ? Math.max(45000, activeMs)
+        ? Math.max(15000, activeMs)
         : parkedInterval;
 
     const idleInterval = parseInt(
