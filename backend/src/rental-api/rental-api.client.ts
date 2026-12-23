@@ -97,6 +97,7 @@ export class RentalApiClient {
       statusRental: doc.statusRental || 'available',
       gpsImei: doc.gpsImei || '',
       gpsProvider: doc.gpsProvider || '',
+      disabled: Boolean(doc.disabled),
     };
   }
 

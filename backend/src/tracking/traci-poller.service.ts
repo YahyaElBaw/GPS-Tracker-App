@@ -22,7 +22,7 @@ import {
   isValidGpsCoordinates,
   normalizePlate,
   parseUtcGpsTimestamp,
-  processNormalizedPosition,
+  processNormalizedPositionsBatch,
 } from './tracking.utils';
 
 @Injectable()
@@ -287,6 +287,7 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
       const records = (await rtRes.json()) as TraciRealTimeRecord[];
       const allCars = await this.rentalApiClient.getCars();
       const carMaps = buildCarLookupMaps(allCars);
+      const batchPositions: CarPosition[] = [];
 
       let matched = 0;
       for (const rec of records) {
@@ -304,14 +305,14 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
         const devImei = devInfo.imei ? String(devInfo.imei).trim() : '';
 
         const car = findMatchingCar(carMaps, devImei, normalizedPlate);
-        if (!car) continue;
+        if (!car || car.disabled) continue;
 
         matched += 1;
         const speed = Number(rec.speed) || 0;
         this.activity.updateCarActivity(car.id, speed);
 
         const heading = Number(rec.rotationAngle ?? rec.heading) || 0;
-        const position: CarPosition = {
+        batchPositions.push({
           carId: car.id,
           lat,
           lng,
@@ -322,14 +323,14 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
           receivedAt: new Date().toISOString(),
           provider: 'traci',
           imei: devImei || car.gpsImei || '',
-        };
-
-        await processNormalizedPosition(
-          position,
-          this.positionsService,
-          this.liveGateway,
-        );
+        });
       }
+
+      await processNormalizedPositionsBatch(
+        batchPositions,
+        this.positionsService,
+        this.liveGateway,
+      );
 
       this.backoff.recordSuccess();
       this.status.matchedCount = matched;

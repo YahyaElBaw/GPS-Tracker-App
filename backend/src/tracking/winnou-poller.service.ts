@@ -19,7 +19,7 @@ import {
   isValidGpsCoordinates,
   normalizePlate,
   parseUtcGpsTimestamp,
-  processNormalizedPosition,
+  processNormalizedPositionsBatch,
 } from './tracking.utils';
 
 @Injectable()
@@ -310,6 +310,7 @@ export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
 
       const allCars = await this.rentalApiClient.getCars();
       const carMaps = buildCarLookupMaps(allCars);
+      const batchPositions: CarPosition[] = [];
       let matched = 0;
       let total = 0;
 
@@ -330,14 +331,14 @@ export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
         const cleanImei = String(imei).trim();
 
         const car = findMatchingCar(carMaps, cleanImei, normalizedPlate);
-        if (!car) continue;
+        if (!car || car.disabled) continue;
 
         matched += 1;
         const speed = Number(entry[6]) || 0;
         this.activity.updateCarActivity(car.id, speed);
 
         const heading = Number(entry[5]) || 0;
-        const position: CarPosition = {
+        batchPositions.push({
           carId: car.id,
           lat,
           lng,
@@ -348,14 +349,14 @@ export class WinnouPollerService implements OnModuleInit, OnModuleDestroy {
           receivedAt: new Date().toISOString(),
           provider: 'winnou',
           imei: cleanImei || car.gpsImei || '',
-        };
-
-        await processNormalizedPosition(
-          position,
-          this.positionsService,
-          this.liveGateway,
-        );
+        });
       }
+
+      await processNormalizedPositionsBatch(
+        batchPositions,
+        this.positionsService,
+        this.liveGateway,
+      );
 
       this.backoff.recordSuccess();
       this.status.matchedCount = matched;

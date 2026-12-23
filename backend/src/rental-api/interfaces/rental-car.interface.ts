@@ -12,4 +12,5 @@ export interface RentalCar {
   statusRental?: string;
   gpsImei?: string;
   gpsProvider?: string;
+  disabled?: boolean;
 }

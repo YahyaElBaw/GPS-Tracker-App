@@ -138,6 +138,23 @@ export async function processNormalizedPosition(
   return true;
 }
 
+/**
+ * Processes all normalized positions in the same batch concurrently.
+ */
+export async function processNormalizedPositionsBatch(
+  positions: CarPosition[],
+  positionsService: PositionsService,
+  liveGateway: LiveGateway,
+): Promise<number> {
+  if (positions.length === 0) return 0;
+  const results = await Promise.all(
+    positions.map((pos) =>
+      processNormalizedPosition(pos, positionsService, liveGateway),
+    ),
+  );
+  return results.filter(Boolean).length;
+}
+
 export class ErrorBackoffTracker {
   private static readonly STEPS_MS = [5000, 10000, 20000, 40000, 80000, 120000];
   private failures = 0;
