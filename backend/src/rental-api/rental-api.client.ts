@@ -19,6 +19,7 @@ export class RentalApiClient {
   // In-memory cache for cars
   private carsCache: RentalCar[] | null = null;
   private cacheExpiresAt: number = 0;
+  private inFlightCarsPromise: Promise<RentalCar[]> | null = null;
 
   constructor(
     private readonly configService: ConfigService,
@@ -111,26 +112,38 @@ export class RentalApiClient {
       return this.carsCache;
     }
 
-    if (this.gpsCarModel) {
-      try {
-        await this.ensureDbReady();
-        const existingGpsCars = await this.gpsCarModel.find().lean().exec();
-        if (existingGpsCars.length > 0) {
-          this.carsCache = existingGpsCars.map((doc) => this.mapGpsCarDoc(doc));
-          this.cacheExpiresAt = now + this.cacheTtlMs;
-          return this.carsCache;
-        }
-      } catch (err: any) {
-        this.logger.warn(`GPS DB car read skipped: ${err.message}`);
-        if (this.carsCache) {
-          return this.carsCache;
-        }
-      }
+    if (this.inFlightCarsPromise) {
+      return this.inFlightCarsPromise;
     }
 
-    this.carsCache = this.adapter.getMockCars();
-    this.cacheExpiresAt = now + this.cacheTtlMs;
-    return this.carsCache;
+    this.inFlightCarsPromise = (async () => {
+      if (this.gpsCarModel) {
+        try {
+          await this.ensureDbReady();
+          const existingGpsCars = await this.gpsCarModel.find().lean().exec();
+          if (existingGpsCars.length > 0) {
+            this.carsCache = existingGpsCars.map((doc) => this.mapGpsCarDoc(doc));
+            this.cacheExpiresAt = Date.now() + this.cacheTtlMs;
+            return this.carsCache;
+          }
+        } catch (err: any) {
+          this.logger.warn(`GPS DB car read skipped: ${err.message}`);
+          if (this.carsCache) {
+            return this.carsCache;
+          }
+        }
+      }
+
+      this.carsCache = this.adapter.getMockCars();
+      this.cacheExpiresAt = Date.now() + this.cacheTtlMs;
+      return this.carsCache;
+    })();
+
+    try {
+      return await this.inFlightCarsPromise;
+    } finally {
+      this.inFlightCarsPromise = null;
+    }
   }
 
   /**

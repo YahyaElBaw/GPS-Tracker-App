@@ -163,7 +163,7 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     const status = this.positionsService.computeStatus(position);
     this.carLastKnownStatus.set(position.carId, status);
 
-    if (this.connectedClients === 0) {
+    if (!this.server || this.connectedClients === 0) {
       return;
     }
 
@@ -183,7 +183,7 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayDisconnect, On
    * Periodic 30s check for cars passing the offline threshold
    */
   async checkOfflineCars() {
-    if (this.connectedClients === 0) {
+    if (!this.server || this.connectedClients === 0) {
       return;
     }
     try {

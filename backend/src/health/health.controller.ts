@@ -18,17 +18,18 @@ export class HealthController {
 
     const formatProvider = (p: any) => {
       if (!p) return null;
-      const lastSuccessMs = p.lastSuccessAt ? new Date(p.lastSuccessAt).getTime() : null;
+      const s = p.status || p;
+      const lastSuccessMs = s.lastSuccessAt ? new Date(s.lastSuccessAt).getTime() : null;
       const stale =
         Boolean(p.running) &&
         (lastSuccessMs === null || now - lastSuccessMs > STALE_PROVIDER_MS);
       return {
         running: Boolean(p.running),
-        lastPollAt: p.lastPollAt ?? null,
-        lastSuccessAt: p.lastSuccessAt ?? null,
-        lastError: p.lastError ?? null,
-        matchedCount: p.matchedCount ?? 0,
-        totalCount: p.totalCount ?? 0,
+        lastPollAt: s.lastPollAt ?? null,
+        lastSuccessAt: s.lastSuccessAt ?? null,
+        lastError: s.lastError ?? null,
+        matchedCount: s.matchedCount ?? 0,
+        totalCount: s.totalCount ?? 0,
         staleAlert: stale,
       };
     };
