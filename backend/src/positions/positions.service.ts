@@ -12,8 +12,8 @@ export class PositionsService {
     @Inject(POSITION_STORE) private readonly positionStore: PositionStore,
     private readonly configService: ConfigService,
   ) {
-    const threshold = parseInt(this.configService.get<string>('ONLINE_THRESHOLD_SEC', '172800'), 10);
-    this.onlineThresholdSec = isNaN(threshold) ? 172800 : threshold;
+    const threshold = parseInt(this.configService.get<string>('ONLINE_THRESHOLD_SEC', '900'), 10);
+    this.onlineThresholdSec = isNaN(threshold) ? 900 : threshold;
   }
 
   getOnlineThresholdSeconds(): number {

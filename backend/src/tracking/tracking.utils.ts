@@ -74,11 +74,22 @@ export function haversineMeters(
 
 export function parseUtcGpsTimestamp(raw: string | number | undefined | null): string | null {
   if (raw === undefined || raw === null || raw === '') return null;
-  const d = new Date(raw);
-  const ms = d.getTime();
+  const str = String(raw).trim();
+  const hasExplicitTz = /([zZ]|[+-]\d{2}:?\d{2})$/.test(str);
+  let d = new Date(str);
+  let ms = d.getTime();
   if (!Number.isFinite(ms)) return null;
-  // Reject future dates (> 60s ahead of server clock)
-  if (ms > Date.now() + 60_000) return null;
+
+  const now = Date.now();
+  // Providers in Tunisia (UTC+1) often send naive timestamps without timezone offset.
+  // On a UTC server those parse 1 hour ahead; adjust naive timestamps by -1h when needed.
+  if (!hasExplicitTz && ms > now + 60_000 && ms <= now + 3_720_000) {
+    ms -= 3_600_000;
+    d = new Date(ms);
+  }
+
+  // Reject genuinely future dates (> 2 min ahead)
+  if (ms > now + 120_000) return null;
   return d.toISOString();
 }
 
