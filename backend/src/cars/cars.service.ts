@@ -27,6 +27,13 @@ export class CarsService {
     const positions = await this.positionsService.getAllPositions();
 
     return visibleCars.map((car) => {
+      if (car.disabled) {
+        return {
+          ...car,
+          position: null,
+          status: 'offline' as CarStatus,
+        };
+      }
       const position = positions.get(car.id) || null;
       const status = this.positionsService.computeStatus(position);
       return {
@@ -53,6 +60,14 @@ export class CarsService {
     const isAllowed = this.isCarVisibleToUser(car, user);
     if (!isAllowed) {
       throw new ForbiddenException(`You do not have permission to view car "${carId}"`);
+    }
+
+    if (car.disabled) {
+      return {
+        ...car,
+        position: null,
+        status: 'offline',
+      };
     }
 
     const position = await this.positionsService.getPosition(car.id);

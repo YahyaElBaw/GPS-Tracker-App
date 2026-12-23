@@ -97,11 +97,12 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       this.logger.log(`Socket client connected: ${client.id} (user: ${decoded.email}, role: ${role})`);
 
       // 2. Join authorized rooms based on role
+      const allCars = await this.rentalApiClient.getCars();
+      const disabledCarIds = new Set(allCars.filter((c) => c.disabled).map((c) => c.id));
       const authorizedCarIds: string[] = [];
 
       if (role === Role.ADMIN) {
         await client.join('fleet');
-        const allCars = await this.rentalApiClient.getCars();
         for (const car of allCars) {
           authorizedCarIds.push(car.id);
           await client.join(`car:${car.id}`);
@@ -123,6 +124,14 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       const snapshot: Array<{ carId: string; position: CarPosition | null; status: CarStatus }> = [];
 
       for (const carId of authorizedCarIds) {
+        if (disabledCarIds.has(carId)) {
+          snapshot.push({
+            carId,
+            position: null,
+            status: 'offline',
+          });
+          continue;
+        }
         const pos = allPositions.get(carId) || null;
         const status = this.positionsService.computeStatus(pos);
         snapshot.push({
