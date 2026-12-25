@@ -27,6 +27,7 @@ export const useCarsStore = defineStore('cars', () => {
   const loading = ref<boolean>(false);
   const error = ref<string | null>(null);
   const onlineAlerts = ref<OnlineAlertItem[]>([]);
+  const lastAlertAtByCar = new Map<string, number>();
 
   const selectedCar = computed(() => {
     return cars.value.find((c) => c.id === selectedCarId.value) || null;
@@ -98,8 +99,14 @@ export const useCarsStore = defineStore('cars', () => {
       const becameOnline = prevStatus === 'offline' && status !== 'offline';
       const startedMoving = prevStatus !== 'moving' && status === 'moving';
       if (triggerAlert && (becameOnline || startedMoving)) {
+        const nowMs = Date.now();
+        const lastAlert = lastAlertAtByCar.get(carId) || 0;
+        if (nowMs - lastAlert < 60_000) {
+          return;
+        }
         const alertCfg = getCarAlertConfig(carId);
         if (alertCfg.enabled) {
+          lastAlertAtByCar.set(carId, nowMs);
           const car = cars.value[index];
           startAlertAlarm(alertCfg.sound, 10000, {
             brand: car.brand,
