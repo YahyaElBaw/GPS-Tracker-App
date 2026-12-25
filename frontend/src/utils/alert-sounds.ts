@@ -237,8 +237,8 @@ export function startAlertAlarm(
   stopAlertAlarm();
   void playAlertSound(sound, car);
   alarmInterval = setInterval(() => {
-    void playAlertSound(sound, car);
-  }, 4000);
+    void playAlertSound(sound, undefined);
+  }, 2500);
   alarmTimeout = setTimeout(() => {
     stopAlertAlarm();
   }, durationMs);
