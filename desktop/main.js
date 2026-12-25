@@ -5,6 +5,8 @@ const http = require('node:http');
 const https = require('node:https');
 const { spawn } = require('node:child_process');
 
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',

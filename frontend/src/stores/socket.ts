@@ -51,12 +51,12 @@ export const useSocketStore = defineStore('socket', () => {
       console.warn('⚡ Socket connection error:', err.message);
     });
 
-    // Initial snapshot of authorized cars' positions
+    // Initial snapshot of authorized cars' positions (do not trigger alerts on initial load)
     socket.value.on('snapshot', (snapshotList: Array<{ carId: string; position: CarPosition | null; status: CarStatus }>) => {
       lastUpdateReceived.value = new Date();
       for (const item of snapshotList) {
         if (item.position) {
-          carsStore.updateCarPosition(item.carId, item.position, item.status);
+          carsStore.updateCarPosition(item.carId, item.position, item.status, false);
         }
       }
     });

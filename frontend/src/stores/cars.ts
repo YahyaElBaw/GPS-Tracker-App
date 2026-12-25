@@ -81,7 +81,12 @@ export const useCarsStore = defineStore('cars', () => {
     }
   }
 
-  function updateCarPosition(carId: string, position: CarPosition, status: CarStatus) {
+  function updateCarPosition(
+    carId: string,
+    position: CarPosition,
+    status: CarStatus,
+    triggerAlert = true,
+  ) {
     const index = cars.value.findIndex((c) => c.id === carId);
     if (index !== -1) {
       const prevStatus = cars.value[index].status;
@@ -90,7 +95,7 @@ export const useCarsStore = defineStore('cars', () => {
         position,
         status,
       };
-      if (prevStatus === 'offline' && status !== 'offline') {
+      if (triggerAlert && prevStatus === 'offline' && status !== 'offline') {
         const alertCfg = getCarAlertConfig(carId);
         if (alertCfg.enabled) {
           const car = cars.value[index];
