@@ -98,7 +98,8 @@ export const useCarsStore = defineStore('cars', () => {
       };
       const becameOnline = prevStatus === 'offline' && status !== 'offline';
       const startedMoving = prevStatus !== 'moving' && status === 'moving';
-      if (triggerAlert && (becameOnline || startedMoving)) {
+      const movingFirstAlert = status === 'moving' && !lastAlertAtByCar.has(carId);
+      if (triggerAlert && (becameOnline || startedMoving || movingFirstAlert)) {
         const nowMs = Date.now();
         const lastAlert = lastAlertAtByCar.get(carId) || 0;
         if (nowMs - lastAlert < 60_000) {
