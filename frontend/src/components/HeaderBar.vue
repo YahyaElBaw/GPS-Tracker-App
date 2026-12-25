@@ -118,7 +118,7 @@
         title="Actualiser la liste des véhicules"
       >
         <RefreshCw :class="['w-3.5 h-3.5', syncing ? 'animate-spin' : '']" />
-        <span class="hidden sm:inline">{{ syncing ? 'Sync…' : 'Synchroniser' }}</span>
+        <span class="hidden sm:inline">{{ syncing ? t('syncing') : t('sync') }}</span>
       </button>
 
       <button
@@ -144,6 +144,47 @@
         <Sun v-if="isDark" class="w-3.5 h-3.5 text-amber-400" />
         <Moon v-else class="w-3.5 h-3.5" />
       </button>
+
+      <!-- Language Selector Button -->
+      <div ref="langMenuRef" class="relative">
+        <button
+          type="button"
+          @click="langMenuOpen = !langMenuOpen"
+          class="h-7 sm:h-8 px-2 rounded-[10px] flex items-center gap-1 border transition hover:opacity-90 text-[11px] font-semibold uppercase"
+          style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+          :title="t('language')"
+          aria-label="Changer la langue"
+        >
+          <Languages class="w-3.5 h-3.5 text-indigo-400" />
+          <span class="hidden sm:inline">{{ appLangChoice === 'system' ? resolvedLang : appLangChoice }}</span>
+        </button>
+
+        <div
+          v-if="langMenuOpen"
+          class="absolute right-0 mt-2 w-40 rounded-[14px] p-1.5 z-50 border shadow-panel space-y-0.5"
+          style="background-color: var(--bg-panel); border-color: var(--border-subtle);"
+        >
+          <button
+            v-for="opt in [
+              { id: 'system', label: t('langSystem') },
+              { id: 'fr', label: 'Français' },
+              { id: 'en', label: 'English' },
+              { id: 'ar', label: 'العربية' },
+            ]"
+            :key="opt.id"
+            type="button"
+            @click="selectLang(opt.id as AppLangChoice)"
+            :class="[
+              'w-full px-3 py-1.5 rounded-[10px] text-xs font-medium flex items-center justify-between transition',
+              appLangChoice === opt.id ? 'brand-gradient text-white' : 'hover:opacity-80'
+            ]"
+            :style="appLangChoice !== opt.id ? { color: 'var(--text-primary)' } : undefined"
+          >
+            <span>{{ opt.label }}</span>
+            <span v-if="appLangChoice === opt.id" class="text-[10px]">✓</span>
+          </button>
+        </div>
+      </div>
 
       <!-- User Menu -->
       <div ref="menuRef" class="relative">
@@ -180,13 +221,32 @@
               {{ frenchRole }}
             </div>
           </div>
+
+          <div class="px-3 py-2 border-b mb-1 flex items-center justify-between gap-2" style="border-color: var(--border-subtle);">
+            <span class="text-[11px] font-medium flex items-center gap-1.5" style="color: var(--text-secondary);">
+              <Languages class="w-3.5 h-3.5 text-indigo-400" />
+              {{ t('language') }}
+            </span>
+            <select
+              :value="appLangChoice"
+              @change="onLangChange"
+              class="h-7 px-1.5 rounded-[8px] border text-[11px] font-medium outline-none"
+              style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-primary);"
+            >
+              <option value="system">{{ t('langSystem') }}</option>
+              <option value="fr">Français</option>
+              <option value="en">English</option>
+              <option value="ar">العربية</option>
+            </select>
+          </div>
+
           <button
             type="button"
             @click="handleLogout"
             class="w-full px-3 py-2 rounded-[10px] text-xs font-medium flex items-center gap-2 text-[#F43F5E] hover:bg-[#F43F5E]/10 transition"
           >
             <LogOut class="w-3.5 h-3.5" />
-            <span>Déconnexion</span>
+            <span>{{ t('logout') }}</span>
           </button>
         </div>
       </div>
@@ -201,7 +261,18 @@ import { useAuthStore } from '../stores/auth';
 import { useSocketStore } from '../stores/socket';
 import { useCarsStore } from '../stores/cars';
 import { apiClient } from '../api/client';
-import { Navigation, Sun, Moon, LogOut, RefreshCw, ChevronDown, Maximize, Minimize, Download } from 'lucide-vue-next';
+import { appLangChoice, AppLangChoice, resolvedLang, setAppLang, t } from '../utils/i18n';
+import { Navigation, Sun, Moon, LogOut, RefreshCw, ChevronDown, Maximize, Minimize, Download, Languages } from 'lucide-vue-next';
+
+function onLangChange(e: Event) {
+  const val = (e.target as HTMLSelectElement).value as AppLangChoice;
+  setAppLang(val);
+}
+
+function selectLang(val: AppLangChoice) {
+  setAppLang(val);
+  langMenuOpen.value = false;
+}
 
 const router = useRouter();
 const authStore = useAuthStore();
@@ -220,6 +291,8 @@ const downloadUrl = ref('');
 const updateToast = ref('');
 const menuOpen = ref(false);
 const menuRef = ref<HTMLElement | null>(null);
+const langMenuOpen = ref(false);
+const langMenuRef = ref<HTMLElement | null>(null);
 const nowTick = ref(Date.now());
 let tickTimer: ReturnType<typeof setInterval> | null = null;
 let updateCheckTimer: ReturnType<typeof setInterval> | null = null;

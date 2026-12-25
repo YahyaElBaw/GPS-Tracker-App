@@ -2,6 +2,16 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { apiClient } from '../api/client';
 import { CarWithLiveState, CarPosition, CarStatus } from '../types';
+import { getCarAlertConfig, startAlertAlarm, stopAlertAlarm } from '../utils/alert-sounds';
+
+export interface OnlineAlertItem {
+  id: string;
+  carId: string;
+  plate: string;
+  brand: string;
+  model: string;
+  time: string;
+}
 
 export const useCarsStore = defineStore('cars', () => {
   const cars = ref<CarWithLiveState[]>([]);
@@ -16,6 +26,7 @@ export const useCarsStore = defineStore('cars', () => {
   const statusFilter = ref<'all' | 'moving' | 'idle' | 'offline'>('all');
   const loading = ref<boolean>(false);
   const error = ref<string | null>(null);
+  const onlineAlerts = ref<OnlineAlertItem[]>([]);
 
   const selectedCar = computed(() => {
     return cars.value.find((c) => c.id === selectedCarId.value) || null;
@@ -73,11 +84,39 @@ export const useCarsStore = defineStore('cars', () => {
   function updateCarPosition(carId: string, position: CarPosition, status: CarStatus) {
     const index = cars.value.findIndex((c) => c.id === carId);
     if (index !== -1) {
+      const prevStatus = cars.value[index].status;
       cars.value[index] = {
         ...cars.value[index],
         position,
         status,
       };
+      if (prevStatus === 'offline' && status !== 'offline') {
+        const alertCfg = getCarAlertConfig(carId);
+        if (alertCfg.enabled) {
+          const car = cars.value[index];
+          startAlertAlarm(alertCfg.sound, 10000, {
+            brand: car.brand,
+            model: car.model,
+            color: car.color,
+            plate: car.plate,
+          });
+          onlineAlerts.value = [
+            {
+              id: `${carId}-${Date.now()}`,
+              carId,
+              plate: car.plate,
+              brand: car.brand,
+              model: car.model,
+              time: new Date().toLocaleTimeString('fr-FR', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+              }),
+            },
+            ...onlineAlerts.value.filter((a) => a.carId !== carId),
+          ];
+        }
+      }
     }
   }
 
@@ -152,6 +191,11 @@ export const useCarsStore = defineStore('cars', () => {
     statusFilter.value = status;
   }
 
+  function dismissOnlineAlert(alertId: string) {
+    onlineAlerts.value = onlineAlerts.value.filter((a) => a.id !== alertId);
+    stopAlertAlarm();
+  }
+
   return {
     cars,
     selectedCarId,
@@ -165,6 +209,7 @@ export const useCarsStore = defineStore('cars', () => {
     statusFilter,
     loading,
     error,
+    onlineAlerts,
     selectedCar,
     filteredCars,
     metrics,
@@ -181,5 +226,6 @@ export const useCarsStore = defineStore('cars', () => {
     resetToAllView,
     toggleFollow,
     setStatusFilter,
+    dismissOnlineAlert,
   };
 });

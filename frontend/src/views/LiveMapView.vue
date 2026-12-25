@@ -30,11 +30,60 @@
         />
       </Transition>
     </main>
+
+    <!-- Persistent Online Alert Toasts (only close when user clicks X) -->
+    <div
+      v-if="carsStore.onlineAlerts.length > 0"
+      class="fixed top-16 right-4 z-[9990] flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)]"
+    >
+      <div
+        v-for="alert in carsStore.onlineAlerts"
+        :key="alert.id"
+        class="rounded-[14px] border p-3 shadow-panel flex items-start justify-between gap-2.5 backdrop-blur-md"
+        style="background-color: var(--bg-panel); border-color: rgba(16, 185, 129, 0.45);"
+      >
+        <button
+          type="button"
+          @click="carsStore.focusCar(alert.carId)"
+          class="flex items-start gap-2.5 min-w-0 flex-1 text-left"
+        >
+          <div class="w-8 h-8 rounded-[10px] bg-[#10B981]/15 border border-[#10B981]/35 flex items-center justify-center shrink-0 mt-0.5">
+            <BellRing class="w-4 h-4 text-[#10B981] animate-pulse" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-[#10B981] animate-ping shrink-0" />
+              <span class="text-xs font-bold text-[#10B981]">Véhicule en ligne</span>
+              <span class="text-[10px] tabular-nums ml-auto" style="color: var(--text-secondary);">
+                {{ alert.time }}
+              </span>
+            </div>
+            <p class="text-xs font-semibold truncate mt-0.5" style="color: var(--text-primary);">
+              {{ alert.brand }} {{ alert.model }}
+            </p>
+            <p class="text-[11px] font-mono tabular-nums" style="color: var(--text-secondary);">
+              {{ alert.plate }}
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          @click="carsStore.dismissOnlineAlert(alert.id)"
+          class="w-7 h-7 rounded-[8px] border flex items-center justify-center shrink-0 hover:opacity-80 transition"
+          style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-secondary);"
+          aria-label="Fermer l'alerte"
+        >
+          <X class="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue';
+import { BellRing, X } from 'lucide-vue-next';
 import { useCarsStore } from '../stores/cars';
 import { useSocketStore } from '../stores/socket';
 import HeaderBar from '../components/HeaderBar.vue';

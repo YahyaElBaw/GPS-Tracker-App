@@ -170,6 +170,52 @@
         </div>
       </div>
 
+      <!-- Online Alert Sound -->
+      <div
+        class="rounded-[10px] p-3 border space-y-2"
+        style="background-color: var(--bg-raised); border-color: var(--border-subtle);"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 text-[11px] font-semibold" style="color: var(--text-primary);">
+            <BellRing class="w-3.5 h-3.5 text-[#10B981]" />
+            <span>Alerte sonore si en ligne</span>
+          </div>
+          <button
+            type="button"
+            @click="toggleAlertEnabled"
+            :class="[
+              'px-2.5 py-0.5 rounded-full text-[10px] font-bold transition',
+              alertEnabled ? 'bg-[#10B981]/20 text-[#10B981] border border-[#10B981]/40' : 'border opacity-70'
+            ]"
+            :style="!alertEnabled ? { backgroundColor: 'var(--bg-panel)', borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' } : undefined"
+          >
+            {{ alertEnabled ? 'Activée' : 'Désactivée' }}
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <select
+            v-model="alertSound"
+            @change="persistAlertConfig"
+            class="flex-1 h-8 px-2 rounded-[8px] border text-[11px] font-medium outline-none"
+            style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
+          >
+            <option v-for="s in ALERT_SOUNDS" :key="s.id" :value="s.id">
+              {{ s.label }}
+            </option>
+          </select>
+          <button
+            type="button"
+            @click="playAlertSound(alertSound, car)"
+            class="h-8 px-2.5 rounded-[8px] border text-[11px] font-semibold flex items-center gap-1 transition hover:opacity-85 shrink-0"
+            style="background-color: var(--bg-panel); border-color: var(--border-subtle); color: var(--text-primary);"
+          >
+            <Volume2 class="w-3.5 h-3.5 text-indigo-400" />
+            <span>Tester</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Actions -->
       <div class="space-y-1.5 pt-0.5">
         <div class="grid grid-cols-2 gap-2">
@@ -216,9 +262,16 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useCarsStore } from '../stores/cars';
 import { CarWithLiveState } from '../types';
+import {
+  ALERT_SOUNDS,
+  AlertSoundId,
+  getCarAlertConfig,
+  playAlertSound,
+  saveCarAlertConfig,
+} from '../utils/alert-sounds';
 import StatusBadge from './StatusBadge.vue';
 import BrandLogo from './BrandLogo.vue';
 import {
@@ -235,6 +288,8 @@ import {
   Check,
   ExternalLink,
   Radio,
+  BellRing,
+  Volume2,
 } from 'lucide-vue-next';
 
 const props = defineProps<{
@@ -245,6 +300,35 @@ defineEmits(['close']);
 
 const carsStore = useCarsStore();
 const copied = ref(false);
+const alertEnabled = ref(false);
+const alertSound = ref<AlertSoundId>('voice');
+
+watch(
+  () => props.car?.id,
+  (carId) => {
+    if (!carId) return;
+    const cfg = getCarAlertConfig(carId);
+    alertEnabled.value = cfg.enabled;
+    alertSound.value = cfg.sound;
+  },
+  { immediate: true },
+);
+
+function persistAlertConfig() {
+  if (!props.car) return;
+  saveCarAlertConfig(props.car.id, {
+    enabled: alertEnabled.value,
+    sound: alertSound.value,
+  });
+}
+
+function toggleAlertEnabled() {
+  alertEnabled.value = !alertEnabled.value;
+  persistAlertConfig();
+  if (alertEnabled.value && props.car) {
+    void playAlertSound(alertSound.value, props.car);
+  }
+}
 const nowTick = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | null = null;
 
