@@ -95,7 +95,9 @@ export const useCarsStore = defineStore('cars', () => {
         position,
         status,
       };
-      if (triggerAlert && prevStatus === 'offline' && status !== 'offline') {
+      const becameOnline = prevStatus === 'offline' && status !== 'offline';
+      const startedMoving = prevStatus !== 'moving' && status === 'moving';
+      if (triggerAlert && (becameOnline || startedMoving)) {
         const alertCfg = getCarAlertConfig(carId);
         if (alertCfg.enabled) {
           const car = cars.value[index];
