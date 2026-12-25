@@ -6,11 +6,16 @@ import { LiveGateway } from '../live/live.gateway';
 export const normalizePlate = (plate: string): string =>
   String(plate || '')
     .toUpperCase()
-    .replace(/[\s\-_.]/g, '');
+    .replace(/[\s\-_.]/g, '')
+    .replace(/TUN|TU/g, 'TN');
+
+export const plateDigits = (plate: string): string =>
+  String(plate || '').replace(/\D/g, '');
 
 export interface CarLookupMaps {
   byImei: Map<string, RentalCar>;
   byPlate: Map<string, RentalCar>;
+  byPlateDigits: Map<string, RentalCar | null>;
 }
 
 /**
@@ -19,6 +24,7 @@ export interface CarLookupMaps {
 export function buildCarLookupMaps(cars: RentalCar[]): CarLookupMaps {
   const byImei = new Map<string, RentalCar>();
   const byPlate = new Map<string, RentalCar>();
+  const byPlateDigits = new Map<string, RentalCar | null>();
 
   for (const car of cars) {
     if (car.gpsImei) {
@@ -35,23 +41,34 @@ export function buildCarLookupMaps(cars: RentalCar[]): CarLookupMaps {
       if (norm) {
         byPlate.set(norm, car);
       }
+      const digits = plateDigits(car.plate);
+      if (digits.length >= 4) {
+        byPlateDigits.set(digits, byPlateDigits.has(digits) ? null : car);
+      }
     }
   }
 
-  return { byImei, byPlate };
+  return { byImei, byPlate, byPlateDigits };
 }
 
 export function findMatchingCar(
   maps: CarLookupMaps,
   imei: string,
   normalizedPlate: string,
+  rawPlate?: string,
 ): RentalCar | undefined {
   if (imei) {
     const byImei = maps.byImei.get(imei);
     if (byImei) return byImei;
   }
   if (normalizedPlate) {
-    return maps.byPlate.get(normalizedPlate);
+    const byPlate = maps.byPlate.get(normalizedPlate);
+    if (byPlate) return byPlate;
+  }
+  const digits = plateDigits(rawPlate || normalizedPlate);
+  if (digits.length >= 4) {
+    const byDigits = maps.byPlateDigits.get(digits);
+    if (byDigits) return byDigits;
   }
   return undefined;
 }
@@ -74,9 +91,18 @@ export function haversineMeters(
 
 export function parseUtcGpsTimestamp(raw: string | number | undefined | null): string | null {
   if (raw === undefined || raw === null || raw === '') return null;
-  const str = String(raw).trim();
-  const hasExplicitTz = /([zZ]|[+-]\d{2}:?\d{2})$/.test(str);
-  let d = new Date(str);
+  let d: Date;
+  let hasExplicitTz = false;
+  if (typeof raw === 'number') {
+    const numMs = raw > 0 && raw < 1e12 ? raw * 1000 : raw;
+    d = new Date(numMs);
+    hasExplicitTz = true;
+  } else {
+    const str = String(raw).trim();
+    hasExplicitTz = /([zZ]|[+-]\d{2}:?\d{2})$/.test(str);
+    d = new Date(/^\d+$/.test(str) ? Number(str) * (str.length <= 10 ? 1000 : 1) : str);
+    if (/^\d+$/.test(str)) hasExplicitTz = true;
+  }
   let ms = d.getTime();
   if (!Number.isFinite(ms)) return null;
 

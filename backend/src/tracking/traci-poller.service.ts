@@ -44,8 +44,9 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private inFlight = false;
-  private plateByDevice = new Map<number, { plate: string; imei?: string }>();
+  private plateByDevice = new Map<string, { plate: string; imei?: string }>();
   private lastVehiclesRefresh = 0;
+  private lastMismatchLogAt = 0;
 
   public status = {
     lastPollAt: null as Date | null,
@@ -241,11 +242,11 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
     }
 
     const vehicles = (await vehRes.json()) as TraciVehicle[];
-    const nextMap = new Map<number, { plate: string; imei?: string }>();
+    const nextMap = new Map<string, { plate: string; imei?: string }>();
     for (const v of vehicles) {
       if (v.idDevice == null) continue;
       const imeiMatch = /IMEI[:\s]*(\d+)/i.exec(v.markBoitier || '');
-      nextMap.set(v.idDevice, {
+      nextMap.set(String(v.idDevice), {
         plate: v.matricule || '',
         imei: imeiMatch ? imeiMatch[1] : undefined,
       });
@@ -290,6 +291,7 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
       const batchPositions: CarPosition[] = [];
 
       let matched = 0;
+      const unmatchedSample: string[] = [];
       for (const rec of records) {
         const lat = Number(rec.coordinate?.lat);
         const lng = Number(rec.coordinate?.lng);
@@ -298,14 +300,26 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
         const timestamp = parseUtcGpsTimestamp(rec.recordTime);
         if (!timestamp) continue;
 
-        const devInfo = this.plateByDevice.get(rec.idDevice);
-        if (!devInfo) continue;
+        const devKey = String(rec.idDevice);
+        const devInfo = this.plateByDevice.get(devKey);
+        if (!devInfo) {
+          if (unmatchedSample.length < 4) unmatchedSample.push(`id=${devKey}(no-veh)`);
+          continue;
+        }
 
         const normalizedPlate = normalizePlate(devInfo.plate);
         const devImei = devInfo.imei ? String(devInfo.imei).trim() : '';
 
-        const car = findMatchingCar(carMaps, devImei, normalizedPlate);
-        if (!car || car.disabled) continue;
+        const car =
+          findMatchingCar(carMaps, devImei, normalizedPlate, devInfo.plate) ||
+          findMatchingCar(carMaps, devKey, '');
+        if (!car) {
+          if (unmatchedSample.length < 4) {
+            unmatchedSample.push(`id=${devKey},plate=${devInfo.plate},imei=${devImei}`);
+          }
+          continue;
+        }
+        if (car.disabled) continue;
 
         matched += 1;
         const speed = Number(rec.speed) || 0;
@@ -337,6 +351,10 @@ export class TraciPollerService implements OnModuleInit, OnModuleDestroy {
       this.status.totalCount = records.length;
       this.status.lastSuccessAt = new Date();
       this.status.lastError = null;
+      if (records.length > 0 && matched === 0 && unmatchedSample.length > 0 && Date.now() - this.lastMismatchLogAt > 300000) {
+        this.lastMismatchLogAt = Date.now();
+        this.logger.warn(`[traci] 0/${records.length} matched; sample: ${unmatchedSample.join(' | ')}`);
+      }
     } catch (err: any) {
       this.status.lastError = err.message || String(err);
       const waitMs = this.backoff.recordFailure();
