@@ -231,17 +231,11 @@ export function stopAlertAlarm(): void {
 
 export function startAlertAlarm(
   sound: AlertSoundId = 'chime',
-  durationMs = 10000,
+  _durationMs = 10000,
   car?: AlertCarInfo,
 ): void {
   stopAlertAlarm();
   void playAlertSound(sound, car);
-  alarmInterval = setInterval(() => {
-    void playAlertSound(sound, undefined);
-  }, 2500);
-  alarmTimeout = setTimeout(() => {
-    stopAlertAlarm();
-  }, durationMs);
 }
 
 export function loadCarAlerts(): Record<string, CarAlertConfig> {
