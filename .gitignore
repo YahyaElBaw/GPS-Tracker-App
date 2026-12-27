@@ -10,6 +10,7 @@ node_modules/
 dist/
 desktop/release/
 mobile/
+web/
 coverage/
 *.tsbuildinfo
 
