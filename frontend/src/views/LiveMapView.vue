@@ -86,6 +86,7 @@ import { onMounted, onUnmounted } from 'vue';
 import { BellRing, X } from 'lucide-vue-next';
 import { useCarsStore } from '../stores/cars';
 import { useSocketStore } from '../stores/socket';
+import { fetchAndApplyUserPreferences } from '../utils/user-prefs';
 import HeaderBar from '../components/HeaderBar.vue';
 import VehicleListPanel from '../components/VehicleListPanel.vue';
 import LeafletMap from '../components/LeafletMap.vue';
@@ -97,7 +98,7 @@ const socketStore = useSocketStore();
 let fallbackTimer: ReturnType<typeof setInterval> | null = null;
 
 onMounted(async () => {
-  await carsStore.fetchCars();
+  await Promise.all([carsStore.fetchCars(), fetchAndApplyUserPreferences()]);
   socketStore.connect();
   fallbackTimer = setInterval(() => {
     if (socketStore.status !== 'connected') {

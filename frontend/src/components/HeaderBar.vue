@@ -35,7 +35,7 @@
     <!-- Right: Update, Synchroniser, Fullscreen, Theme Toggle, User Menu -->
     <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 relative">
       <button
-        v-if="updateAvailable"
+        v-if="updateAvailable && isElectron"
         type="button"
         @click="handleAppUpdate"
         :disabled="updatingApp"
@@ -259,15 +259,20 @@ import { useSocketStore } from '../stores/socket';
 import { useCarsStore } from '../stores/cars';
 import { apiClient } from '../api/client';
 import { appLangChoice, AppLangChoice, resolvedLang, setAppLang, t } from '../utils/i18n';
+import { saveUserPreference } from '../utils/user-prefs';
 import { Navigation, Sun, Moon, LogOut, RefreshCw, ChevronDown, Maximize, Minimize, Download, Languages } from 'lucide-vue-next';
+
+const isElectron = typeof window !== 'undefined' && Boolean((window as any).electronWindow);
 
 function onLangChange(e: Event) {
   const val = (e.target as HTMLSelectElement).value as AppLangChoice;
   setAppLang(val);
+  saveUserPreference({ lang: val });
 }
 
 function selectLang(val: AppLangChoice) {
   setAppLang(val);
+  saveUserPreference({ lang: val });
   langMenuOpen.value = false;
 }
 
@@ -354,10 +359,12 @@ onMounted(() => {
     });
   }
 
-  void pollForAppUpdate();
-  updateCheckTimer = setInterval(() => {
+  if (isElectron) {
     void pollForAppUpdate();
-  }, 5 * 60 * 1000);
+    updateCheckTimer = setInterval(() => {
+      void pollForAppUpdate();
+    }, 5 * 60 * 1000);
+  }
 });
 
 onUnmounted(() => {
@@ -373,6 +380,7 @@ function toggleTheme() {
   const next = !isDark.value;
   localStorage.setItem('autotrack_theme', next ? 'dark' : 'light');
   applyTheme(next);
+  saveUserPreference({ theme: next ? 'dark' : 'light' });
 }
 
 async function pollForAppUpdate() {

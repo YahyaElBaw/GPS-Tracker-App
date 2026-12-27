@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
 import { apiClient } from '../api/client';
 import { RentalUser } from '../types';
+import { applyServerPreferences } from '../utils/user-prefs';
 
 const SEVEN_HOURS_MS = 7 * 60 * 60 * 1000;
 
@@ -84,6 +85,7 @@ export const useAuthStore = defineStore('auth', () => {
       localStorage.setItem('auth_token', token.value!);
       localStorage.setItem('auth_user', JSON.stringify(user.value));
       localStorage.setItem('auth_expires_at', String(expiresAt));
+      applyServerPreferences((response.data.user as any)?.preferences);
       scheduleExpiry(expiresAt);
 
       return true;

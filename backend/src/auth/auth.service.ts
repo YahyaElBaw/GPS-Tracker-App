@@ -39,4 +39,15 @@ export class AuthService {
   async validateToken(token: string) {
     return this.jwtService.verifyAsync(token);
   }
+
+  async getPreferences(userId: string): Promise<Record<string, any>> {
+    return this.rentalApiClient.getUserPreferences(userId);
+  }
+
+  async updatePreferences(
+    userId: string,
+    partial: Record<string, any>,
+  ): Promise<Record<string, any>> {
+    return this.rentalApiClient.updateUserPreferences(userId, partial);
+  }
 }

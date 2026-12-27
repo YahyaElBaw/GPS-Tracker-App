@@ -7,4 +7,5 @@ export interface RentalUser {
   role: Role;
   assignedCarIds?: string[];
   activeRentedCarId?: string;
+  preferences?: Record<string, any>;
 }

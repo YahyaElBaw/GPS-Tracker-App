@@ -1,4 +1,5 @@
 import { getActiveSpeechLang, resolvedLang } from './i18n';
+import { saveUserPreference } from './user-prefs';
 
 export type AlertSoundId = 'voice' | 'chime' | 'radar' | 'bell' | 'siren' | 'engine';
 
@@ -260,4 +261,5 @@ export function saveCarAlertConfig(carId: string, cfg: CarAlertConfig): void {
   } catch {
     // ignore storage quota errors
   }
+  saveUserPreference({ carAlerts: all });
 }

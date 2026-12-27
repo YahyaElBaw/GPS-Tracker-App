@@ -81,6 +81,7 @@ export class RentalApiClient {
       role: dbUser.role,
       assignedCarIds: dbUser.assignedCarIds || [],
       activeRentedCarId: dbUser.activeRentedCarId,
+      preferences: (dbUser as any).preferences || {},
     };
   }
 
@@ -182,9 +183,35 @@ export class RentalApiClient {
         role: dbUser.role,
         assignedCarIds: dbUser.assignedCarIds || [],
         activeRentedCarId: dbUser.activeRentedCarId,
+        preferences: (dbUser as any).preferences || {},
       };
     } catch {
       return null;
     }
+  }
+
+  async getUserPreferences(userId: string): Promise<Record<string, any>> {
+    if (!this.gpsUserModel) return {};
+    try {
+      await this.ensureDbReady();
+      const doc = await this.gpsUserModel.findById(userId).select('preferences').lean().exec();
+      return (doc as any)?.preferences || {};
+    } catch {
+      return {};
+    }
+  }
+
+  async updateUserPreferences(
+    userId: string,
+    partial: Record<string, any>,
+  ): Promise<Record<string, any>> {
+    if (!this.gpsUserModel) return partial || {};
+    await this.ensureDbReady();
+    const existing = await this.getUserPreferences(userId);
+    const merged = { ...existing, ...partial };
+    await this.gpsUserModel
+      .updateOne({ _id: userId }, { $set: { preferences: merged } })
+      .exec();
+    return merged;
   }
 }

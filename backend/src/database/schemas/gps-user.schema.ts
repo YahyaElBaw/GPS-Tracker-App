@@ -23,6 +23,9 @@ export class GpsUserEntity {
 
   @Prop({ type: String, default: undefined })
   activeRentedCarId?: string;
+
+  @Prop({ type: Object, default: {} })
+  preferences?: Record<string, any>;
 }
 
 export const GpsUserSchema = SchemaFactory.createForClass(GpsUserEntity);
