@@ -1,10 +1,10 @@
 <template>
   <header
-    class="h-11 sm:h-12 lg:h-[52px] shrink-0 px-3 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 z-30 border-b transition-colors"
+    class="h-11 sm:h-12 lg:h-[52px] shrink-0 px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 z-30 border-b transition-colors"
     style="background-color: var(--bg-panel); border-color: var(--border-subtle);"
   >
     <!-- Left: Brand + Live Indicator -->
-    <div class="flex items-center gap-2.5 min-w-0">
+    <div class="flex items-center gap-2 min-w-0 flex-1">
       <div class="flex items-center gap-2 shrink-0">
         <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] brand-gradient flex items-center justify-center shadow-sm shadow-indigo-500/20">
           <Navigation class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white" />
@@ -33,24 +33,21 @@
     </div>
 
     <!-- Right: Update, Synchroniser, Fullscreen, Theme Toggle, User Menu -->
-    <div class="flex items-center gap-1.5 shrink-0 relative">
+    <div class="flex items-center gap-1 sm:gap-1.5 shrink-0 relative">
       <button
         v-if="updateAvailable"
         type="button"
         @click="handleAppUpdate"
         :disabled="updatingApp"
-        class="relative h-7 sm:h-8 px-2.5 rounded-[10px] text-[11px] font-semibold flex items-center gap-1.5 border border-[#10B981]/40 bg-[#10B981]/15 text-[#10B981] transition hover:bg-[#10B981]/25 disabled:opacity-50"
+        class="relative h-7 sm:h-8 px-2 sm:px-2.5 rounded-[10px] text-[11px] font-semibold flex items-center gap-1 sm:gap-1.5 border border-[#10B981]/40 bg-[#10B981]/15 text-[#10B981] transition hover:bg-[#10B981]/25 disabled:opacity-50"
         :title="`Nouvelle version v${latestVersion} disponible — cliquer pour mettre à jour`"
       >
-        <Download :class="['w-3.5 h-3.5', updatingApp ? 'animate-bounce' : '']" />
-        <span>
-          {{
-            updatingApp
-              ? downloadProgress > 0
-                ? `Téléchargement… ${downloadProgress}%`
-                : 'Mise à jour…'
-              : `Update App · v${latestVersion}`
-          }}
+        <Download :class="['w-3.5 h-3.5 shrink-0', updatingApp ? 'animate-bounce' : '']" />
+        <span v-if="updatingApp">
+          {{ downloadProgress > 0 ? `${downloadProgress}%` : '…' }}
+        </span>
+        <span v-else>
+          <span class="hidden sm:inline">Update App · </span>v{{ latestVersion }}
         </span>
         <span class="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse shrink-0" />
       </button>
@@ -124,7 +121,7 @@
       <button
         type="button"
         @click="toggleFullscreen"
-        class="w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] flex items-center justify-center border transition hover:opacity-90"
+        class="hidden sm:flex w-7 h-7 sm:w-8 sm:h-8 rounded-[10px] items-center justify-center border transition hover:opacity-90"
         style="background-color: var(--bg-raised); border-color: var(--border-subtle); color: var(--text-secondary);"
         :title="isFullscreen ? 'Quitter le plein écran' : 'Plein écran'"
         aria-label="Basculer en plein écran"

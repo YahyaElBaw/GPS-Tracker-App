@@ -34,7 +34,7 @@
     <!-- Persistent Online Alert Toasts (only close when user clicks X) -->
     <div
       v-if="carsStore.onlineAlerts.length > 0"
-      class="fixed top-16 right-4 z-[9990] flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)]"
+      class="fixed top-14 sm:top-16 inset-x-3 sm:inset-x-auto sm:right-4 z-[9990] flex flex-col gap-2 sm:w-80"
     >
       <div
         v-for="alert in carsStore.onlineAlerts"
