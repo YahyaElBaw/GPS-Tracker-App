@@ -30,10 +30,52 @@ export interface AlertCarInfo {
 }
 
 const STORAGE_KEY = 'autotrack_car_alerts';
+const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
 let audioCtx: AudioContext | null = null;
-let activeTtsAudio: HTMLAudioElement | null = null;
+let sharedTtsAudio: HTMLAudioElement | null = null;
+let audioUnlocked = false;
 let alarmInterval: ReturnType<typeof setInterval> | null = null;
 let alarmTimeout: ReturnType<typeof setTimeout> | null = null;
+
+function getSharedTtsAudio(): HTMLAudioElement | null {
+  if (typeof window === 'undefined') return null;
+  if (!sharedTtsAudio) {
+    sharedTtsAudio = new Audio();
+    sharedTtsAudio.preload = 'auto';
+  }
+  return sharedTtsAudio;
+}
+
+export function unlockWebAudio(): void {
+  if (audioUnlocked || typeof window === 'undefined') return;
+  audioUnlocked = true;
+
+  const ctx = getAudioContext();
+  if (ctx && ctx.state === 'suspended') {
+    void ctx.resume().catch(() => {});
+  }
+
+  const audio = getSharedTtsAudio();
+  if (audio && !audio.src) {
+    audio.src = SILENT_WAV;
+    audio.volume = 0;
+    void audio
+      .play()
+      .then(() => {
+        audio.pause();
+        audio.currentTime = 0;
+        audio.volume = 1;
+      })
+      .catch(() => {
+        audioUnlocked = false;
+      });
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('pointerdown', unlockWebAudio, { passive: true });
+  window.addEventListener('keydown', unlockWebAudio, { passive: true });
+}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -125,25 +167,17 @@ function speakCarAlert(car?: AlertCarInfo): void {
   const baseLang = resolvedLang.value || sysLang.slice(0, 2).toLowerCase();
   const text = formatSpeechText(car, sysLang);
 
-  if (activeTtsAudio) {
-    try {
-      activeTtsAudio.pause();
-      activeTtsAudio.currentTime = 0;
-    } catch {
-      // ignore
-    }
-    activeTtsAudio = null;
-  }
-
   const apiBase =
     import.meta.env.VITE_API_BASE_URL || 'https://gps-tracker-app-9nms.onrender.com';
   const ttsUrl = `${apiBase.replace(/\/+$/, '')}/health/tts?lang=${encodeURIComponent(baseLang)}&text=${encodeURIComponent(text)}`;
 
   try {
-    const audio = new Audio(ttsUrl);
+    const audio = getSharedTtsAudio() || new Audio();
+    audio.pause();
+    audio.src = ttsUrl;
+    audio.currentTime = 0;
     audio.volume = 1;
-    activeTtsAudio = audio;
-    audio.play().catch(() => {
+    void audio.play().catch(() => {
       speakWithBrowserFallback(text, sysLang, baseLang);
     });
   } catch {
@@ -155,6 +189,7 @@ export async function playAlertSound(
   sound: AlertSoundId = 'chime',
   car?: AlertCarInfo,
 ): Promise<void> {
+  unlockWebAudio();
   const ctx = getAudioContext();
   if (ctx) {
     if (ctx.state === 'suspended') {
@@ -212,14 +247,13 @@ export function stopAlertAlarm(): void {
     clearTimeout(alarmTimeout);
     alarmTimeout = null;
   }
-  if (activeTtsAudio) {
+  if (sharedTtsAudio) {
     try {
-      activeTtsAudio.pause();
-      activeTtsAudio.currentTime = 0;
+      sharedTtsAudio.pause();
+      sharedTtsAudio.currentTime = 0;
     } catch {
       // ignore
     }
-    activeTtsAudio = null;
   }
   if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
     try {
