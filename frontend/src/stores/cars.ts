@@ -28,6 +28,7 @@ export const useCarsStore = defineStore('cars', () => {
   const error = ref<string | null>(null);
   const onlineAlerts = ref<OnlineAlertItem[]>([]);
   const lastAlertAtByCar = new Map<string, number>();
+  const alertDismissTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
   const selectedCar = computed(() => {
     return cars.value.find((c) => c.id === selectedCarId.value) || null;
@@ -115,9 +116,19 @@ export const useCarsStore = defineStore('cars', () => {
             color: car.color,
             plate: car.plate,
           });
+          const alertId = `${carId}-${Date.now()}`;
+          const prevTimer = alertDismissTimers.get(carId);
+          if (prevTimer) clearTimeout(prevTimer);
+          alertDismissTimers.set(
+            carId,
+            setTimeout(() => {
+              alertDismissTimers.delete(carId);
+              onlineAlerts.value = onlineAlerts.value.filter((a) => a.id !== alertId);
+            }, 10_000),
+          );
           onlineAlerts.value = [
             {
-              id: `${carId}-${Date.now()}`,
+              id: alertId,
               carId,
               plate: car.plate,
               brand: car.brand,
@@ -207,6 +218,14 @@ export const useCarsStore = defineStore('cars', () => {
   }
 
   function dismissOnlineAlert(alertId: string) {
+    const target = onlineAlerts.value.find((a) => a.id === alertId);
+    if (target) {
+      const t = alertDismissTimers.get(target.carId);
+      if (t) {
+        clearTimeout(t);
+        alertDismissTimers.delete(target.carId);
+      }
+    }
     onlineAlerts.value = onlineAlerts.value.filter((a) => a.id !== alertId);
     stopAlertAlarm();
   }

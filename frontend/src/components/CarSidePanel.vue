@@ -303,13 +303,18 @@ const copied = ref(false);
 const alertEnabled = ref(false);
 const alertSound = ref<AlertSoundId>('voice');
 
+function syncAlertFromStorage() {
+  if (!props.car?.id) return;
+  const cfg = getCarAlertConfig(props.car.id);
+  alertEnabled.value = cfg.enabled;
+  alertSound.value = cfg.sound;
+}
+
 watch(
   () => props.car?.id,
   (carId) => {
     if (!carId) return;
-    const cfg = getCarAlertConfig(carId);
-    alertEnabled.value = cfg.enabled;
-    alertSound.value = cfg.sound;
+    syncAlertFromStorage();
   },
   { immediate: true },
 );
@@ -333,12 +338,14 @@ const nowTick = ref(Date.now());
 let timer: ReturnType<typeof setInterval> | null = null;
 
 onMounted(() => {
+  window.addEventListener('autotrack-car-alerts-change', syncAlertFromStorage);
   timer = setInterval(() => {
     nowTick.value = Date.now();
   }, 1000);
 });
 
 onUnmounted(() => {
+  window.removeEventListener('autotrack-car-alerts-change', syncAlertFromStorage);
   if (timer) clearInterval(timer);
 });
 

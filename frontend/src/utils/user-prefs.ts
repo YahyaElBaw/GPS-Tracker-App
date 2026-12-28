@@ -36,6 +36,7 @@ export function applyServerPreferences(prefs?: UserPreferences | null): void {
     } catch {
       // ignore
     }
+    window.dispatchEvent(new CustomEvent('autotrack-car-alerts-change'));
   }
 }
 

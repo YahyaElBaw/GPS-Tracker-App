@@ -16,6 +16,7 @@ function readValidSession(): { token: string | null; user: RentalUser | null; ex
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
     localStorage.removeItem('auth_expires_at');
+    localStorage.removeItem('autotrack_car_alerts');
     return { token: null, user: null, expiresAt: null };
   }
 
@@ -25,6 +26,7 @@ function readValidSession(): { token: string | null; user: RentalUser | null; ex
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
     localStorage.removeItem('auth_expires_at');
+    localStorage.removeItem('autotrack_car_alerts');
     return { token: null, user: null, expiresAt: null };
   }
 }
@@ -111,6 +113,7 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('auth_user');
     localStorage.removeItem('auth_expires_at');
+    localStorage.removeItem('autotrack_car_alerts');
   }
 
   return {
