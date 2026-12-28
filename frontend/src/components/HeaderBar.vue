@@ -259,7 +259,7 @@ import { useSocketStore } from '../stores/socket';
 import { useCarsStore } from '../stores/cars';
 import { apiClient } from '../api/client';
 import { appLangChoice, AppLangChoice, resolvedLang, setAppLang, t } from '../utils/i18n';
-import { saveUserPreference } from '../utils/user-prefs';
+import { saveUserPreference, fetchAndApplyUserPreferences } from '../utils/user-prefs';
 import { Navigation, Sun, Moon, LogOut, RefreshCw, ChevronDown, Maximize, Minimize, Download, Languages } from 'lucide-vue-next';
 
 const isElectron = typeof window !== 'undefined' && Boolean((window as any).electronWindow);
@@ -464,9 +464,9 @@ async function handleSyncCars() {
   syncing.value = true;
   try {
     await apiClient.post('/cars/sync');
-    await carsStore.fetchCars();
+    await Promise.all([carsStore.fetchCars(), fetchAndApplyUserPreferences()]);
   } catch {
-    await carsStore.fetchCars();
+    await Promise.all([carsStore.fetchCars(), fetchAndApplyUserPreferences()]);
   } finally {
     syncing.value = false;
   }

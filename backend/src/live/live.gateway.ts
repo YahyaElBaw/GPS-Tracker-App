@@ -91,8 +91,13 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayDisconnect, On
       }
 
       const role = decoded.role as Role;
+      const userId = decoded.sub || decoded.id || decoded.email;
       const assignedCarIds: string[] = decoded.assignedCarIds || [];
       const activeRentedCarId: string | undefined = decoded.activeRentedCarId;
+
+      if (userId) {
+        await client.join(`user:${userId}`);
+      }
 
       this.logger.log(`Socket client connected: ${client.id} (user: ${decoded.email}, role: ${role})`);
 
@@ -225,5 +230,30 @@ export class LiveGateway implements OnGatewayConnection, OnGatewayDisconnect, On
   @SubscribeMessage('ping')
   handlePing(@ConnectedSocket() client: Socket) {
     return { event: 'pong', data: { timestamp: new Date().toISOString() } };
+  }
+
+  /**
+   * Broadcast notification dismissal to all other devices of the same user
+   */
+  @SubscribeMessage('alert:dismiss')
+  handleAlertDismiss(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() payload: { carId?: string; alertId?: string },
+  ) {
+    const user = client.data?.user;
+    const userId = user?.sub || user?.id || user?.email;
+    if (!userId || (!payload?.carId && !payload?.alertId)) return;
+    client.to(`user:${userId}`).emit('alert:dismissed', {
+      carId: payload.carId,
+      alertId: payload.alertId,
+    });
+  }
+
+  /**
+   * Broadcast updated user preferences (theme, lang, carAlerts) to all devices of the user
+   */
+  emitPreferencesUpdated(userId: string, preferences: Record<string, any>) {
+    if (!this.server || !userId) return;
+    this.server.to(`user:${userId}`).emit('preferences:updated', preferences);
   }
 }

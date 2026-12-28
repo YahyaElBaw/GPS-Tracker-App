@@ -5,7 +5,7 @@ import { RentalApiModule } from '../rental-api/rental-api.module';
 import { LiveGateway } from './live.gateway';
 
 @Module({
-  imports: [AuthModule, PositionsModule, RentalApiModule],
+  imports: [forwardRef(() => AuthModule), PositionsModule, RentalApiModule],
   providers: [LiveGateway],
   exports: [LiveGateway],
 })

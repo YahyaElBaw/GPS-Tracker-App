@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { io, Socket } from 'socket.io-client';
 import { useAuthStore } from './auth';
 import { useCarsStore } from './cars';
+import { applyServerPreferences, UserPreferences } from '../utils/user-prefs';
 import { CarPosition, CarStatus } from '../types';
 
 export const useSocketStore = defineStore('socket', () => {
@@ -71,6 +72,20 @@ export const useSocketStore = defineStore('socket', () => {
     socket.value.on('car:offline', (payload: { carId: string; status: 'offline' }) => {
       carsStore.markCarOffline(payload.carId);
     });
+
+    // Live cross-device notification dismissal
+    socket.value.on('alert:dismissed', (payload: { carId?: string; alertId?: string }) => {
+      carsStore.dismissOnlineAlertFromSync(payload);
+    });
+
+    // Live cross-device user preferences sync (theme, lang, carAlerts)
+    socket.value.on('preferences:updated', (prefs: UserPreferences) => {
+      applyServerPreferences(prefs);
+    });
+  }
+
+  function emitAlertDismiss(carId: string, alertId?: string) {
+    socket.value?.emit('alert:dismiss', { carId, alertId });
   }
 
   function disconnect() {
@@ -87,5 +102,6 @@ export const useSocketStore = defineStore('socket', () => {
     lastUpdateReceived,
     connect,
     disconnect,
+    emitAlertDismiss,
   };
 });

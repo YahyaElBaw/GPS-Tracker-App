@@ -3,6 +3,7 @@ import { ref, computed } from 'vue';
 import { apiClient } from '../api/client';
 import { CarWithLiveState, CarPosition, CarStatus } from '../types';
 import { getCarAlertConfig, startAlertAlarm, stopAlertAlarm } from '../utils/alert-sounds';
+import { useSocketStore } from './socket';
 
 export interface OnlineAlertItem {
   id: string;
@@ -225,8 +226,26 @@ export const useCarsStore = defineStore('cars', () => {
         clearTimeout(t);
         alertDismissTimers.delete(target.carId);
       }
+      useSocketStore().emitAlertDismiss(target.carId, alertId);
     }
     onlineAlerts.value = onlineAlerts.value.filter((a) => a.id !== alertId);
+    stopAlertAlarm();
+  }
+
+  function dismissOnlineAlertFromSync(payload: { carId?: string; alertId?: string }) {
+    if (!payload) return;
+    if (payload.carId) {
+      const t = alertDismissTimers.get(payload.carId);
+      if (t) {
+        clearTimeout(t);
+        alertDismissTimers.delete(payload.carId);
+      }
+    }
+    onlineAlerts.value = onlineAlerts.value.filter((a) => {
+      if (payload.alertId && a.id === payload.alertId) return false;
+      if (payload.carId && a.carId === payload.carId) return false;
+      return true;
+    });
     stopAlertAlarm();
   }
 
@@ -261,5 +280,6 @@ export const useCarsStore = defineStore('cars', () => {
     toggleFollow,
     setStatusFilter,
     dismissOnlineAlert,
+    dismissOnlineAlertFromSync,
   };
 });
