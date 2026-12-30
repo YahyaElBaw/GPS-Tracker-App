@@ -34,7 +34,7 @@ export const useSocketStore = defineStore('socket', () => {
       reconnectionAttempts: Infinity,
       reconnectionDelay: 2000,
       reconnectionDelayMax: 10000,
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
     });
 
     socket.value.on('connect', () => {

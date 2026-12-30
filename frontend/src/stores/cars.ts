@@ -70,13 +70,71 @@ export const useCarsStore = defineStore('cars', () => {
     };
   });
 
+  function triggerOnlineAlertIfNeeded(
+    car: CarWithLiveState,
+    prevStatus: CarStatus | undefined,
+    status: CarStatus,
+  ) {
+    const carId = car.id;
+    const becameOnline = prevStatus === 'offline' && status !== 'offline';
+    const startedMoving = prevStatus !== 'moving' && status === 'moving';
+    const movingFirstAlert = status === 'moving' && !lastAlertAtByCar.has(carId);
+    if (!(becameOnline || startedMoving || movingFirstAlert)) return;
+
+    const nowMs = Date.now();
+    const lastAlert = lastAlertAtByCar.get(carId) || 0;
+    if (nowMs - lastAlert < 60_000) return;
+
+    const alertCfg = getCarAlertConfig(carId);
+    if (!alertCfg.enabled) return;
+
+    lastAlertAtByCar.set(carId, nowMs);
+    startAlertAlarm(alertCfg.sound, 10000, {
+      brand: car.brand,
+      model: car.model,
+      color: car.color,
+      plate: car.plate,
+    });
+    const alertId = `${carId}-${Date.now()}`;
+    const prevTimer = alertDismissTimers.get(carId);
+    if (prevTimer) clearTimeout(prevTimer);
+    alertDismissTimers.set(
+      carId,
+      setTimeout(() => {
+        alertDismissTimers.delete(carId);
+        onlineAlerts.value = onlineAlerts.value.filter((a) => a.id !== alertId);
+      }, 10_000),
+    );
+    onlineAlerts.value = [
+      {
+        id: alertId,
+        carId,
+        plate: car.plate,
+        brand: car.brand,
+        model: car.model,
+        time: new Date().toLocaleTimeString('fr-FR', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
+      },
+      ...onlineAlerts.value.filter((a) => a.carId !== carId),
+    ];
+  }
+
   async function fetchCars() {
     loading.value = true;
     error.value = null;
     try {
+      const prevStatusById = new Map(cars.value.map((c) => [c.id, c.status]));
+      const hadCars = cars.value.length > 0;
       const response = await apiClient.get<CarWithLiveState[]>('/cars');
       cars.value = response.data;
-      // Keep overview on initial load so user sees full fleet across the map
+      if (hadCars) {
+        for (const car of response.data) {
+          triggerOnlineAlertIfNeeded(car, prevStatusById.get(car.id), car.status);
+        }
+      }
     } catch (err: any) {
       error.value = err.response?.data?.message || 'Failed to fetch vehicles from fleet';
     } finally {
@@ -98,51 +156,8 @@ export const useCarsStore = defineStore('cars', () => {
         position,
         status,
       };
-      const becameOnline = prevStatus === 'offline' && status !== 'offline';
-      const startedMoving = prevStatus !== 'moving' && status === 'moving';
-      const movingFirstAlert = status === 'moving' && !lastAlertAtByCar.has(carId);
-      if (triggerAlert && (becameOnline || startedMoving || movingFirstAlert)) {
-        const nowMs = Date.now();
-        const lastAlert = lastAlertAtByCar.get(carId) || 0;
-        if (nowMs - lastAlert < 60_000) {
-          return;
-        }
-        const alertCfg = getCarAlertConfig(carId);
-        if (alertCfg.enabled) {
-          lastAlertAtByCar.set(carId, nowMs);
-          const car = cars.value[index];
-          startAlertAlarm(alertCfg.sound, 10000, {
-            brand: car.brand,
-            model: car.model,
-            color: car.color,
-            plate: car.plate,
-          });
-          const alertId = `${carId}-${Date.now()}`;
-          const prevTimer = alertDismissTimers.get(carId);
-          if (prevTimer) clearTimeout(prevTimer);
-          alertDismissTimers.set(
-            carId,
-            setTimeout(() => {
-              alertDismissTimers.delete(carId);
-              onlineAlerts.value = onlineAlerts.value.filter((a) => a.id !== alertId);
-            }, 10_000),
-          );
-          onlineAlerts.value = [
-            {
-              id: alertId,
-              carId,
-              plate: car.plate,
-              brand: car.brand,
-              model: car.model,
-              time: new Date().toLocaleTimeString('fr-FR', {
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-              }),
-            },
-            ...onlineAlerts.value.filter((a) => a.carId !== carId),
-          ];
-        }
+      if (triggerAlert) {
+        triggerOnlineAlertIfNeeded(cars.value[index], prevStatus, status);
       }
     }
   }
