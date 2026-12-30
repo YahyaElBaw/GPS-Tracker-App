@@ -96,19 +96,48 @@ const carsStore = useCarsStore();
 const socketStore = useSocketStore();
 
 let fallbackTimer: ReturnType<typeof setInterval> | null = null;
+let lastResumeRefreshAt = 0;
+
+function handleResumeRefresh() {
+  const now = Date.now();
+  if (now - lastResumeRefreshAt < 3000) return;
+  lastResumeRefreshAt = now;
+  void Promise.all([carsStore.fetchCars(), fetchAndApplyUserPreferences()]);
+  if (socketStore.status !== 'connected') {
+    socketStore.connect();
+  }
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    handleResumeRefresh();
+  }
+}
 
 onMounted(async () => {
   await Promise.all([carsStore.fetchCars(), fetchAndApplyUserPreferences()]);
   socketStore.connect();
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('focus', handleResumeRefresh);
+  window.addEventListener('online', handleResumeRefresh);
   fallbackTimer = setInterval(() => {
-    if (socketStore.status !== 'connected') {
+    const staleMs = socketStore.lastUpdateReceived
+      ? Date.now() - socketStore.lastUpdateReceived.getTime()
+      : Infinity;
+    if (socketStore.status !== 'connected' || staleMs > 45_000) {
       void carsStore.fetchCars();
+    }
+    if (socketStore.status === 'connected' && staleMs > 90_000) {
+      socketStore.connect();
     }
   }, 15000);
 });
 
 onUnmounted(() => {
   if (fallbackTimer) clearInterval(fallbackTimer);
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+  window.removeEventListener('focus', handleResumeRefresh);
+  window.removeEventListener('online', handleResumeRefresh);
   socketStore.disconnect();
 });
 </script>
